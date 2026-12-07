@@ -208,6 +208,33 @@
   .swt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;}
   .mstat{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.8;}
   a{color:var(--accent);}
+  .fitgrid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;padding:16px 18px;align-items:start;}
+  @media (max-width:820px){.fitgrid{grid-template-columns:1fr;}}
+  .fitlist{display:flex;flex-direction:column;gap:11px;}
+  .fitblock{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.015);padding:10px 11px;}
+  .fbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .fbhead .fbname{flex:1;min-width:0;}
+  .fbhead label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;}
+  .fbhead label input{width:74px;}
+  .fbhead .fbdrop{border:0;background:transparent;color:var(--down);font-size:16px;line-height:1;padding:2px 5px;}
+  .fitblock textarea{width:100%;min-height:132px;resize:vertical;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:ui-monospace,Consolas,monospace;
+    font-size:13px;line-height:1.7;padding:12px 14px;outline:none;}
+  .fitblock textarea:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.06);}
+  .fitctl{display:flex;flex-direction:column;gap:9px;}
+  .fitctl label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);}
+  .fitctl .hint{font-size:11.5px;color:var(--muted);line-height:1.8;}
+  .fittable{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .fittable th{text-align:right;font-size:12px;color:var(--muted);font-weight:500;padding:9px 12px;
+    border-bottom:1px solid var(--line);white-space:nowrap;}
+  .fittable th:first-child{text-align:left;}
+  .fittable td{text-align:right;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05);
+    font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .fittable td:first-child{text-align:left;color:#dde7f5;}
+  .fittable tr.dim td{opacity:.6;}
+  .fittable .buy{color:#fbbf24;font-weight:600;}
+  .fittable .ok{color:var(--up);}
+  .fitmissing{font-size:12px;color:#fbbf24;line-height:1.8;padding:4px 18px 16px;}
   @media (max-width:820px){
     .thead{display:none;}
     .row{grid-template-columns:minmax(0,1fr) 92px;}
@@ -241,6 +268,7 @@
   <nav class="tabs">
     <button class="tab active" data-view="assets">资产总览</button>
     <button class="tab" data-view="tax">纳税报表</button>
+    <button class="tab" data-view="fit">装配助手</button>
   </nav>
 
   <div id="view-assets">
@@ -310,6 +338,31 @@
       手动「同步流水」会做一次全量重扫，把接口还在保留期内的记录全部补齐。
       同一玩家可以用多个角色缴税，在「合并角色」里归到同一成员即可合并统计。
     </p>
+  </div>
+
+  <div id="view-fit" style="display:none">
+    <div class="stats" id="fit-stats"></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>装配助手 · 按机密机库缺口生成购物清单</h2>
+        <div class="right"><span class="chip" id="fit-hangar-chip">机库：机密</span></div>
+      </div>
+      <div class="fitgrid">
+        <div class="fitlist" id="fit-list"></div>
+        <div class="fitctl">
+          <button class="btn" id="btn-fit-add">+ 添加配置</button>
+          <button class="btn primary" id="btn-fit-calc">计算缺口</button>
+          <button class="btn" id="btn-fit-janice">在 Janice 估价</button>
+          <button class="btn" id="btn-fit-copy">复制购物清单</button>
+          <div class="hint">
+            可以添加多份配置一起计算，机库库存会在所有配置之间统一分配，不会重复计算。
+            只统计「机密」机库里直放的物品和容器内的物品；机库里的舰船及其装配、货舱物品都不计入。
+            估价取 Jita 最低卖单。「在 Janice 估价」会复制购物清单并打开 Janice 网页，粘贴即可。
+          </div>
+        </div>
+      </div>
+      <div id="fit-out"></div>
+    </section>
   </div>
 </div>
 
@@ -842,7 +895,9 @@ document.querySelectorAll('.tab').forEach((b) => {
     const v = b.dataset.view;
     $('view-assets').style.display = v === 'assets' ? '' : 'none';
     $('view-tax').style.display = v === 'tax' ? '' : 'none';
+    $('view-fit').style.display = v === 'fit' ? '' : 'none';
     if (v === 'tax') loadTax();
+    if (v === 'fit') loadFit();
   };
 });
 
@@ -1062,6 +1117,135 @@ async function pollTaxSync(t0) {
   }
   $('btn-tax-sync').disabled = false;
 }
+
+/* ---------- 装配助手 ---------- */
+let FIT = null;
+
+function fitHangarName() {
+  const names = (STATUS && STATUS.hangar_names) || [];
+  const n = names.find((x) => String(x).includes('机密'));
+  return n || '机密';
+}
+
+function addFitBlock(name = '', ships = 1, text = '') {
+  const wrap = document.createElement('div');
+  wrap.className = 'fitblock';
+  wrap.innerHTML = `
+    <div class="fbhead">
+      <input class="minput fbname" placeholder="配置名称（可选）" value="${esc(name)}">
+      <label>数量 <input class="minput fbships" type="number" min="1" value="${ships}"></label>
+      <button class="fbdrop" title="删除此配置">×</button>
+    </div>
+    <textarea spellcheck="false" placeholder="每行一个物品，数量写成 x10，不带数量按 1 个计算">${esc(text)}</textarea>`;
+  wrap.querySelector('.fbdrop').onclick = () => {
+    wrap.remove();
+    if (!document.querySelector('.fitblock')) addFitBlock();
+  };
+  $('fit-list').appendChild(wrap);
+  return wrap;
+}
+
+function loadFit() {
+  $('fit-hangar-chip').textContent = '机库：' + fitHangarName();
+  if (!document.querySelector('.fitblock')) addFitBlock();
+  if (!FIT) {
+    $('fit-stats').innerHTML = '';
+    $('fit-out').innerHTML = '<div class="empty">粘贴装配配置，填写要配的条数，点「计算缺口」。多个配置会共用同一份机库库存。</div>';
+  }
+}
+
+async function fitCalc() {
+  const fits = [...document.querySelectorAll('.fitblock')]
+    .map((b) => ({
+      text: b.querySelector('textarea').value,
+      ships: Math.max(1, parseInt(b.querySelector('.fbships').value, 10) || 1),
+    }))
+    .filter((f) => f.text.trim());
+  if (!fits.length) { toast('请先粘贴装配配置'); return; }
+  const btn = $('btn-fit-calc');
+  btn.disabled = true;
+  btn.textContent = '计算中…';
+  try {
+    const r = await fetch('/api/fitting/calc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fits }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || '计算失败');
+    FIT = j;
+    renderFit();
+    const n = j.items.filter((i) => i.buy > 0).length;
+    toast(n ? `还需购买 ${n} 种物品` : '机库已经够了，无需购买');
+  } catch (e) {
+    toast(e.message || '计算失败');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '计算缺口';
+  }
+}
+
+function renderFit() {
+  const f = FIT;
+  if (!f) return;
+  $('fit-hangar-chip').textContent = '机库：' + f.hangar;
+  $('fit-stats').innerHTML = `
+    <div class="stat"><div class="k">目标数量</div><div class="v">${f.ships}<small>条</small></div><div class="f">${f.fits} 份配置</div></div>
+    <div class="stat"><div class="k">需要物品</div><div class="v">${f.kinds}<small>种</small></div></div>
+    <div class="stat"><div class="k">仍需购买</div><div class="v">${f.buy_kinds}<small>种</small></div></div>
+    <div class="stat"><div class="k">缺口估值</div><div class="v">${iskShort(f.total)}<small>ISK</small></div><div class="f">Jita 最低卖单</div></div>`;
+  let html = '<table class="fittable"><thead><tr><th>物品</th><th>需求</th><th>机库已有</th><th>需购买</th><th>单价</th><th>小计</th></tr></thead><tbody>';
+  for (const i of f.items) {
+    html += `<tr class="${i.buy > 0 ? '' : 'dim'}">
+      <td>${esc(i.name)}</td>
+      <td>${i.need.toLocaleString('en-US')}</td>
+      <td>${i.have.toLocaleString('en-US')}</td>
+      <td class="${i.buy > 0 ? 'buy' : 'ok'}">${i.buy > 0 ? i.buy.toLocaleString('en-US') : '已够'}</td>
+      <td>${i.price > 0 ? iskShort(i.price) : '—'}</td>
+      <td>${i.buy > 0 && i.price > 0 ? iskShort(i.total) : '—'}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  if ((f.missing || []).length) {
+    html += `<div class="fitmissing">无法识别的名称（请检查拼写）：${f.missing.map(esc).join('、')}</div>`;
+  }
+  $('fit-out').innerHTML = html;
+}
+
+function buyListText() {
+  if (!FIT) return '';
+  return FIT.items.filter((i) => i.buy > 0).map((i) => `${i.name}\t${i.buy}`).join('\n');
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
+}
+
+$('btn-fit-add').onclick = () => addFitBlock();
+$('btn-fit-calc').onclick = fitCalc;
+
+$('btn-fit-copy').onclick = async () => {
+  const t = buyListText();
+  if (!t) { toast(FIT ? '机库已经够了，没有需要购买的物品' : '请先计算缺口'); return; }
+  toast((await copyText(t)) ? '购物清单已复制' : '复制失败，请手动选择');
+};
+
+$('btn-fit-janice').onclick = async () => {
+  const t = buyListText();
+  if (!t) { toast(FIT ? '机库已经够了，没有需要购买的物品' : '请先计算缺口'); return; }
+  const ok = await copyText(t);
+  window.open('https://janice.e-351.com/', '_blank');
+  toast(ok ? '购物清单已复制，粘贴到 Janice 页面即可' : '打开 Janice 失败，请手动复制清单');
+};
 
 /* ---------- 合并角色 ---------- */
 $('btn-people').onclick = () => {

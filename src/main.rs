@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod esi;
+mod fitting;
 mod model;
 mod store;
 mod tax;
@@ -255,6 +256,142 @@ fn handle(mut req: Request, state: &State) {
                 }
             };
             json(req, 200, body)
+        }
+        ("POST", "/api/fitting/calc") => {
+            let mut raw = String::new();
+            let _ = req.as_reader().read_to_string(&mut raw);
+            let v: serde_json::Value = match serde_json::from_str(&raw) {
+                Ok(v) => v,
+                Err(_) => return json(req, 400, serde_json::json!({"error": "请求格式错误"})),
+            };
+            // 多份配置共用一份机库库存：先把所有配置按条数合并成总需求，再算缺口
+            let mut merged: Vec<fitting::FitLine> = Vec::new();
+            let mut fit_count = 0i64;
+            let mut total_ships = 0i64;
+            if let Some(arr) = v.get("fits").and_then(|x| x.as_array()) {
+                for f in arr {
+                    let text = f.get("text").and_then(|x| x.as_str()).unwrap_or("");
+                    let ships = f
+                        .get("ships")
+                        .and_then(|x| x.as_i64())
+                        .unwrap_or(1)
+                        .clamp(1, 100_000);
+                    let lines = fitting::parse_fit(text);
+                    if lines.is_empty() {
+                        continue;
+                    }
+                    fit_count += 1;
+                    total_ships += ships;
+                    fitting::merge(&mut merged, &lines, ships);
+                }
+            }
+            if merged.is_empty() {
+                // 兼容旧的单配置请求
+                let text = v.get("text").and_then(|x| x.as_str()).unwrap_or("");
+                let ships = v
+                    .get("ships")
+                    .and_then(|x| x.as_i64())
+                    .unwrap_or(1)
+                    .clamp(1, 100_000);
+                let lines = fitting::parse_fit(text);
+                if lines.is_empty() {
+                    return json(req, 400, serde_json::json!({"error": "请先粘贴装配配置"}));
+                }
+                fit_count = 1;
+                total_ships = ships;
+                fitting::merge(&mut merged, &lines, ships);
+            }
+            let parsed = merged;
+            let (snap, cfg, mut names, prices, ship_types, agent) = {
+                let a = state.lock().unwrap();
+                (
+                    a.snap.clone(),
+                    a.cfg.clone(),
+                    a.names.clone(),
+                    a.prices.clone(),
+                    a.ship_types.clone(),
+                    a.agent.clone(),
+                )
+            };
+            let snap = match snap {
+                Some(s) => s,
+                None => {
+                    return json(
+                        req,
+                        400,
+                        serde_json::json!({"error": "还没有资产数据，请先完成授权并刷新"}),
+                    )
+                }
+            };
+            // 名称 → type_id：先用本地缓存，缺失的再走 ESI 名称解析
+            // 名称 → type_id：先用本地缓存，缺失的再走 ESI 名称解析
+            let mut ids: HashMap<String, i64> = HashMap::new();
+            for (id, name) in &names {
+                ids.insert(name.to_ascii_lowercase(), *id);
+            }
+            let unknown: Vec<String> = parsed
+                .iter()
+                .map(|l| l.name.clone())
+                .filter(|n| !ids.contains_key(&n.to_ascii_lowercase()))
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect();
+            if !unknown.is_empty() {
+                for (k, (id, official)) in esi::resolve_type_ids(&agent, &unknown) {
+                    ids.insert(k, id);
+                    names.entry(id).or_insert(official);
+                }
+            }
+
+            let (flag, label) = fitting::confidential_hangar(&cfg.hangar_names);
+            let stock = fitting::confidential_stock(&snap, &ship_types, &flag);
+            let price_map: HashMap<i64, f64> = prices
+                .iter()
+                .map(|(k, p)| (*k, p.value()))
+                .filter(|(_, v)| *v > 0.0)
+                .collect();
+            let (mut items, missing) =
+                fitting::shortage(&parsed, 1, &ids, &stock, &price_map, &names);
+
+            // 新出现的物品本地没有报价，临时查一次 Jita 价格
+            let no_price: Vec<i64> = items
+                .iter()
+                .filter(|i| i.buy > 0 && i.price <= 0.0)
+                .map(|i| i.type_id)
+                .collect();
+            if !no_price.is_empty() {
+                if let Ok(extra) = esi::fetch_prices(&agent, cfg.region_id, &no_price) {
+                    for it in items.iter_mut() {
+                        if it.price <= 0.0 {
+                            if let Some(p) = extra.get(&it.type_id) {
+                                let value = p.value();
+                                if value > 0.0 {
+                                    it.price = value;
+                                    it.total = value * it.buy as f64;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            let total: f64 = items.iter().map(|i| i.total).sum();
+            let buy_kinds = items.iter().filter(|i| i.buy > 0).count();
+            json(
+                req,
+                200,
+                serde_json::json!({
+                    "ok": true,
+                    "hangar": label,
+                    "ships": total_ships,
+                    "fits": fit_count,
+                    "items": items,
+                    "missing": missing,
+                    "total": total,
+                    "buy_kinds": buy_kinds,
+                    "kinds": items.len(),
+                }),
+            )
         }
         ("GET", "/api/tax") => {
             let a = state.lock().unwrap();

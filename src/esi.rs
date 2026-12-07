@@ -452,6 +452,49 @@ pub fn resolve_public_names(
     Ok(out)
 }
 
+/// 按名称批量解析物品类型（装配助手用）。返回 小写名称 → (type_id, 官方名称)
+pub fn resolve_type_ids(
+    agent: &ureq::Agent,
+    names: &[String],
+) -> HashMap<String, (i64, String)> {
+    let mut out = HashMap::new();
+    for chunk in names.chunks(500) {
+        let body = match serde_json::to_string(chunk) {
+            Ok(b) => b,
+            Err(_) => continue,
+        };
+        let r = match request(
+            agent,
+            "POST",
+            &format!("{ESI}/universe/ids/?{DATASOURCE}"),
+            None,
+            Some(("application/json", body)),
+        ) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        if r.status != 200 {
+            continue;
+        }
+        let v: serde_json::Value = match serde_json::from_str(&r.body) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        if let Some(arr) = v.get("inventory_types").and_then(|x| x.as_array()) {
+            for it in arr {
+                if let (Some(id), Some(name)) = (
+                    it.get("id").and_then(|x| x.as_i64()),
+                    it.get("name").and_then(|x| x.as_str()),
+                ) {
+                    out.insert(name.to_ascii_lowercase(), (id, name.to_string()));
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(80));
+    }
+    out
+}
+
 pub fn resolve_structure(agent: &ureq::Agent, id: i64, token: &str) -> Option<String> {
     let r = request(
         agent,
