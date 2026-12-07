@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>军团资产管理 · EVE Online</title>
+<style>
+  :root{
+    --bg:#070a11; --panel:rgba(255,255,255,0.04); --line:rgba(255,255,255,0.085);
+    --text:#e6ebf4; --muted:#8c99b0; --accent:#38bdf8; --up:#34d399; --down:#fb7185; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 560px at 10% -10%, rgba(56,189,248,0.12), transparent 60%),
+      radial-gradient(900px 520px at 95% -5%, rgba(167,139,250,0.10), transparent 55%),
+      var(--bg);
+    color:var(--text);min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 24px 48px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px;}
+  .brand{display:flex;align-items:center;gap:13px;}
+  .mark{width:36px;height:36px;border-radius:10px;border:1px solid rgba(56,189,248,.35);
+    background:linear-gradient(150deg,rgba(56,189,248,.22),rgba(167,139,250,.12));
+    display:grid;place-items:center;font-size:15px;color:#bfeaff;font-weight:700;letter-spacing:-.04em;}
+  .brand h1{margin:0;font-size:19px;font-weight:620;letter-spacing:-.01em;}
+  .brand .sub{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+  .chip{
+    display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:12px;color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .chip b{color:#cfd9ea;font-weight:600;}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--up);box-shadow:0 0 8px rgba(52,211,153,.8);}
+  .dot.busy{background:var(--accent);animation:pulse 1.1s infinite;}
+  .dot.err{background:var(--down);box-shadow:0 0 8px rgba(251,113,133,.8);}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  button{font-family:inherit;cursor:pointer;}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.045);color:#dbe6f6;
+    font-size:12.5px;padding:8px 14px;border-radius:9px;transition:.16s;
+  }
+  .btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16);}
+  .btn.primary{border-color:rgba(56,189,248,.42);background:rgba(56,189,248,.15);color:#cfeeff;}
+  .btn.primary:hover{background:rgba(56,189,248,.24);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:13px;margin-bottom:16px;}
+  .stat{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:15px 17px;
+    background:linear-gradient(165deg,rgba(255,255,255,.055),rgba(255,255,255,.012));}
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.06em;}
+  .stat .v{margin-top:8px;font-size:26px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+  .stat .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:5px;letter-spacing:0;}
+  .stat .f{margin-top:5px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+
+  .panel{border:1px solid var(--line);border-radius:16px;background:linear-gradient(170deg,rgba(255,255,255,.042),rgba(255,255,255,.012));overflow:hidden;}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .toolbar h2{margin:0;font-size:14.5px;font-weight:600;}
+  .toolbar .right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .search{position:relative;}
+  .search input{
+    width:250px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);font-family:inherit;font-size:12.5px;padding:8px 12px 8px 30px;outline:none;
+  }
+  .search input:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.07);}
+  .search svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);opacity:.45;}
+
+  .thead,.row{display:grid;grid-template-columns:minmax(0,1fr) 80px 128px 150px 118px;align-items:center;}
+  .thead{padding:9px 18px;font-size:11px;color:var(--muted);letter-spacing:.05em;border-bottom:1px solid var(--line);}
+  .thead .num,.row .num{text-align:right;font-variant-numeric:tabular-nums;}
+  .rows{padding:4px 0 10px;max-height:calc(100vh - 330px);overflow:auto;}
+  .rows::-webkit-scrollbar{width:9px;}
+  .rows::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:6px;}
+  .row{padding:0 18px;min-height:40px;border-bottom:1px solid rgba(255,255,255,.035);transition:background .12s;}
+  .row:hover{background:rgba(255,255,255,.032);}
+  .name{display:flex;align-items:center;gap:7px;min-width:0;padding-left:0;font-size:13px;}
+  .caret{
+    width:18px;height:18px;flex:0 0 18px;border:0;background:transparent;color:var(--muted);
+    display:grid;place-items:center;font-size:10px;transition:transform .15s;padding:0;
+  }
+  .caret.open{transform:rotate(90deg);color:var(--accent);}
+  .caret.none{opacity:.18;cursor:default;}
+  .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dde7f5;}
+  .badge{font-size:9.5px;letter-spacing:.05em;padding:2px 6px;border-radius:5px;flex:0 0 auto;
+    border:1px solid rgba(255,255,255,.12);color:var(--muted);}
+  .badge.loc{border-color:rgba(56,189,248,.35);color:#9fdcff;background:rgba(56,189,248,.09);}
+  .badge.hgr{border-color:rgba(56,189,248,.28);color:#bae6fd;background:rgba(56,189,248,.07);}
+  .badge.ship{border-color:rgba(52,211,153,.35);color:#a7f3d0;background:rgba(52,211,153,.08);}
+  .badge.cont{border-color:rgba(167,139,250,.3);color:#c4b5fd;background:rgba(167,139,250,.08);}
+  .row .num{font-size:12.5px;color:#c8d4e6;}
+  .row .val{font-size:12.5px;color:#eaf2ff;font-weight:600;}
+  .row.lv0 .nm{font-weight:600;color:#f0f6ff;}
+  .bar{height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin-left:8px;}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,rgba(56,189,248,.85),rgba(167,139,250,.75));}
+  .share{font-size:11px;color:var(--muted);text-align:right;}
+
+  .banner{display:none;margin-bottom:14px;padding:11px 15px;border-radius:11px;font-size:12.5px;
+    border:1px solid rgba(251,113,133,.32);background:rgba(251,113,133,.08);color:#ffd5da;}
+  .banner.show{display:block;}
+  .banner.warn{border-color:rgba(250,204,21,.28);background:rgba(250,204,21,.07);color:#fde68a;}
+
+  .mask{position:fixed;inset:0;background:rgba(4,7,12,.72);backdrop-filter:blur(6px);display:none;z-index:50;
+    align-items:center;justify-content:center;padding:24px;}
+  .mask.show{display:flex;}
+  .modal{width:min(600px,100%);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:16px;
+    background:#0b111c;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:24px 26px 22px;}
+  .modal h3{margin:0 0 4px;font-size:17px;font-weight:620;}
+  .modal .desc{color:var(--muted);font-size:12.5px;line-height:1.75;margin:0 0 18px;}
+  .field{margin-bottom:13px;}
+  .field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px;letter-spacing:.04em;}
+  .field input,.field select{
+    width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);font-family:inherit;font-size:13px;padding:9px 12px;outline:none;
+  }
+  .field input:focus,.field select:focus{border-color:rgba(56,189,248,.45);}
+  .field .hint{font-size:11px;color:rgba(140,153,176,.8);margin-top:5px;}
+  .modal .foot{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;}
+  .steps{counter-reset:s;margin:0 0 16px;padding:0;list-style:none;}
+  .steps li{position:relative;padding-left:28px;margin-bottom:9px;font-size:12.5px;color:#c6d2e4;line-height:1.65;}
+  .steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:1px;width:18px;height:18px;
+    border-radius:50%;border:1px solid rgba(56,189,248,.4);color:#9fdcff;font-size:10.5px;display:grid;place-items:center;}
+  .copy{display:flex;gap:7px;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;font-size:11.5px;color:#a8b6cc;margin:5px 0 4px;font-family:ui-monospace,Consolas,monospace;}
+  .copy button{margin-left:auto;border:0;background:transparent;color:var(--accent);font-size:11px;}
+  .scope{display:inline-block;font-size:11px;font-family:ui-monospace,Consolas,monospace;color:#9fdcff;
+    background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.2);border-radius:5px;padding:2px 6px;margin:2px 3px 2px 0;}
+  .empty{padding:46px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.9;}
+  .sk{height:38px;border-radius:8px;margin:9px 18px;background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(255,255,255,.09),rgba(255,255,255,.045));
+    background-size:200% 100%;animation:sh 1.4s infinite;}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:#0d1522;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:12.5px;
+    color:#dbe6f6;transition:.22s;pointer-events:none;z-index:99;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line);}
+  .tab{appearance:none;border:0;background:transparent;color:var(--muted);font-family:inherit;
+    font-size:13px;padding:9px 15px;border-bottom:2px solid transparent;margin-bottom:-1px;transition:.16s;}
+  .tab:hover{color:#dbe6f6;}
+  .tab.active{color:#cfeeff;border-bottom-color:var(--accent);}
+  .minput{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-family:inherit;font-size:12.5px;padding:8px 11px;outline:none;}
+  .minput:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.07);}
+  select.sel{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-family:inherit;font-size:12.5px;padding:8px 10px;outline:none;}
+  .taxwrap{max-height:calc(100vh - 400px);min-height:200px;overflow:auto;}
+  .taxtable{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;}
+  .taxtable th{position:sticky;top:0;z-index:3;background:#0a1019;color:var(--muted);font-weight:500;
+    font-size:12.5px;letter-spacing:.03em;text-align:right;padding:10px;white-space:nowrap;
+    border-bottom:1px solid var(--line);border-right:1px solid rgba(255,255,255,.07);}
+  .taxtable th.sortable{cursor:pointer;user-select:none;transition:color .12s;}
+  .taxtable th.sortable:hover{color:#dbe6f6;}
+  .taxtable th.sorted{color:var(--accent);}
+  .taxtable th .sarrow{font-size:9px;margin-left:3px;}
+  .taxtable td{padding:9px 10px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;
+    border-bottom:1px solid rgba(255,255,255,.055);border-right:1px solid rgba(255,255,255,.055);
+    font-size:14px;}
+  .taxtable th:last-child,.taxtable td:last-child{border-right:0;}
+  .taxtable th.l,.taxtable td.l{text-align:left;}
+  /* 左侧成员列冻结 */
+  .taxtable th:first-child,.taxtable td:first-child{position:sticky;left:0;z-index:2;background:#0a0e16;}
+  .taxtable th:first-child{z-index:4;background:#0a1019;}
+  .taxtable tbody tr.person{cursor:pointer;}
+  .taxtable tbody tr.person:hover td{background:rgba(31,45,64,.6);}
+  .taxtable tbody tr.person:hover td:first-child{background:#131c29;}
+  .taxtable tr.totalrow td{position:sticky;top:39px;z-index:2;background:#0c1420;font-weight:650;color:#eaf2ff;
+    border-bottom:1px solid var(--line);}
+  .taxtable tr.totalrow td:first-child{z-index:3;background:#0c1420;}
+  .taxtable tr.detail td{background:rgba(56,189,248,.05);color:#cfdbec;font-size:13px;
+    line-height:1.9;white-space:normal;text-align:left;padding:12px 16px;border-right:0;}
+  .pname{display:flex;align-items:center;gap:8px;min-width:0;}
+  .pname .nm2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dde7f5;font-weight:500;font-size:14px;}
+  .tagx,.tagp{font-size:10.5px;padding:1px 7px;border-radius:5px;flex:0 0 auto;}
+  .tagp{border:1px solid rgba(52,211,153,.35);color:#a7f3d0;background:rgba(52,211,153,.08);}
+  .tagx{border:1px solid rgba(167,139,250,.32);color:#c4b5fd;background:rgba(167,139,250,.08);}
+  .sbig{display:flex;height:24px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.06);}
+  .sbig i{display:block;height:100%;}
+  .rk{display:inline-block;font-size:9.5px;font-weight:700;line-height:15px;padding:0 5px;border-radius:4px;
+    margin-right:5px;vertical-align:1px;letter-spacing:.02em;}
+  .rk1{color:#3b2a05;background:linear-gradient(180deg,#ffe08a,#f5c33b);}
+  .rk2{color:#25303d;background:linear-gradient(180deg,#e8eef6,#b9c6d6);}
+  .rk3{color:#3a220f;background:linear-gradient(180deg,#f0bd8a,#cf8b4e);}
+  .legend{display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:11px;font-size:13px;}
+  .legend span{display:flex;align-items:center;gap:7px;color:#cfdbec;}
+  .legend b{width:10px;height:10px;border-radius:3px;display:inline-block;flex:0 0 auto;}
+  .pmgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media (max-width:820px){.pmgrid{grid-template-columns:1fr;}}
+  .pblock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.015);}
+  .pblock .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);
+    font-size:12px;color:var(--muted);background:rgba(255,255,255,.02);}
+  .pblock .bl{max-height:230px;overflow:auto;}
+  .charlist{max-height:230px;overflow:auto;}
+  .charrow{display:flex;align-items:center;gap:8px;padding:7px 11px;border-bottom:1px solid rgba(255,255,255,.04);}
+  .charrow .nm3{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;}
+  .charrow .amt{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .pcard{padding:8px 11px;margin:0;border-bottom:1px solid rgba(255,255,255,.04);
+    display:flex;gap:8px;align-items:center;}
+  .pcard .minput{flex:1;min-width:0;}
+  .pcard .cnt{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .pcard .x{border:0;background:transparent;color:var(--down);font-size:12px;font-family:inherit;cursor:pointer;}
+  .pempty{padding:10px 12px;font-size:12px;color:var(--muted);}
+  .pmini{display:flex;flex-wrap:wrap;gap:4px;padding:6px 11px 9px;border-bottom:1px solid rgba(255,255,255,.04);}
+  .pmini span{font-size:11px;padding:1px 7px;border-radius:5px;background:rgba(56,189,248,.09);
+    border:1px solid rgba(56,189,248,.22);color:#bfe6ff;}
+  .swt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;}
+  .mstat{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.8;}
+  a{color:var(--accent);}
+  @media (max-width:820px){
+    .thead{display:none;}
+    .row{grid-template-columns:minmax(0,1fr) 92px;}
+    .row .hide-sm{display:none;}
+    .search input{width:180px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark">CA</div>
+      <div>
+        <h1 id="corp-title">军团资产管理</h1>
+        <div class="sub" id="corp-sub">EVE Online · ESI 资产 · Jita 最低卖单估价</div>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="chip" id="status-chip"><span class="dot"></span><span id="status-text">连接中</span></span>
+      <span class="chip" id="next-chip" style="display:none">下次同步 <b id="next-time">--:--</b></span>
+      <button class="btn primary" id="btn-auth" style="display:none">去授权</button>
+      <button class="btn" id="btn-refresh">立即刷新</button>
+      <button class="btn" id="btn-hangars">机库名称</button>
+      <button class="btn" id="btn-settings">设置</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="assets">资产总览</button>
+    <button class="tab" data-view="tax">纳税报表</button>
+  </nav>
+
+  <div id="view-assets">
+  <div class="stats" id="stats"></div>
+
+  <section class="panel" id="ship-panel" style="margin-bottom:16px;display:none">
+    <div class="toolbar">
+      <h2>舰船统计</h2>
+      <div class="right" id="ship-total"></div>
+    </div>
+    <div id="ship-list" style="padding:13px 18px 15px;display:flex;flex-wrap:wrap;gap:8px;max-height:190px;overflow:auto"></div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <h2>资产树 · 按机库 → 容器 / 舰船 → 部件</h2>
+      <div class="right">
+        <div class="search">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input id="search" placeholder="搜索物品 / 机库 / 舰船">
+        </div>
+        <button class="btn" id="btn-expand">全部展开</button>
+        <button class="btn" id="btn-collapse">收起</button>
+      </div>
+    </div>
+    <div class="thead">
+      <div>名称</div>
+      <div class="num">数量</div>
+      <div class="num hide-sm">单价 (ISK)</div>
+      <div class="num">价值 (ISK)</div>
+      <div class="num hide-sm">占上级</div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <p style="color:var(--muted);font-size:11.5px;line-height:1.9;margin-top:16px">
+    口径：总价值 = 军团钱包 ISK + 全部机库资产；机库价值 = 该位置内所有物品价值之和；
+    舰船价值 = 船体 + 装配模块 / 货柜 / 无人机舱内所有物品。估价取 Jita（The Forge）最低卖单价，
+    无卖单时回退最高买单价。资产与价格随 ESI 缓存周期刷新，不会持续请求。
+  </p>
+  </div>
+
+  <div id="view-tax" style="display:none">
+    <div class="stats" id="tax-stats"></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>成员纳税报表 · 已实际缴纳</h2>
+        <div class="right">
+          <input class="minput" id="tax-search" placeholder="搜索成员 / 角色" style="width:170px">
+          <select class="sel" id="tax-year"></select>
+          <button class="btn" id="btn-people">合并角色</button>
+          <button class="btn primary" id="btn-tax-sync">同步流水</button>
+        </div>
+      </div>
+      <div class="taxwrap">
+        <table class="taxtable">
+          <thead id="tax-thead"></thead>
+          <tbody id="tax-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <p style="color:var(--muted);font-size:12px;line-height:1.9;margin-top:16px">
+      口径：只统计已实际缴纳的赏金税与任务税（来自军团钱包流水，不按税率推算）。
+      点击月份表头可按该月金额正序 / 倒序排列成员。ESI 只保留最近约 30 天且最多 10 页的钱包流水，
+      更早的月份接口已经取不到；程序会把每次同步到的缴税记录保存在本机持续累积，
+      手动「同步流水」会做一次全量重扫，把接口还在保留期内的记录全部补齐。
+      同一玩家可以用多个角色缴税，在「合并角色」里归到同一成员即可合并统计。
+    </p>
+  </div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="modal" id="modal"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let STATUS = null;
+let TREE = null;
+let expanded = new Set();
+let timerTick = 0;
+
+/* ---------- 工具 ---------- */
+const iskShort = (n) => {
+  const a = Math.abs(n);
+  if (a >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+  if (a >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return (n / 1e3).toFixed(1) + 'k';
+  return n.toFixed(0);
+};
+const iskFull = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+const two = (n) => String(n).padStart(2, '0');
+const fmtTs = (sec) => {
+  if (!sec) return '--';
+  const d = new Date(sec * 1000);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ---------- 状态 ---------- */
+async function loadStatus() {
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    STATUS = await r.json();
+  } catch (e) {
+    $('status-text').textContent = '本地服务未响应';
+    return;
+  }
+  renderStatus();
+  if (STATUS.has_snapshot && (!TREE || TREE.fetched_at !== STATUS.last_fetch)) {
+    loadTree();
+  }
+  // 纳税数据随资产自动刷新：服务端刷新完成后，这里把新结果拉下来
+  if ($('view-tax').style.display !== 'none') {
+    const at = STATUS.tax_fetched_at || 0;
+    if (at !== taxSeenAt) { taxSeenAt = at; loadTax(); }
+    else if (STATUS.tax_fetching && !(TAX && TAX.fetching)) loadTax();
+  }
+  if (!STATUS.authed && !STATUS.configured) showSetup();
+}
+
+function renderStatus() {
+  const s = STATUS;
+  const chip = $('status-chip');
+  const dot = chip.querySelector('.dot');
+  dot.className = 'dot';
+  if (s.refreshing) { dot.classList.add('busy'); $('status-text').textContent = '同步中…'; }
+  else if (!s.configured) { dot.classList.add('err'); $('status-text').textContent = '未配置'; }
+  else if (s.auth_pending) { dot.classList.add('busy'); $('status-text').textContent = '授权中…'; }
+  else if (!s.authed) { dot.classList.add('err'); $('status-text').textContent = '未授权'; }
+  else if (s.error) { dot.classList.add('err'); $('status-text').textContent = '同步异常'; }
+  else { $('status-text').textContent = '已同步'; }
+
+  if (s.corp_name) {
+    $('corp-title').textContent = s.corp_name;
+  }
+  $('corp-sub').textContent = (s.character_name ? `${s.character_name} · ` : '') +
+    `ESI 资产 · Jita 最低卖单 · 每 ${s.refresh_minutes} 分钟同步`;
+
+  $('next-chip').style.display = s.authed && s.next_fetch ? 'inline-flex' : 'none';
+  tickCountdown();
+
+  const needAuth = s.configured && !s.authed;
+  $('btn-auth').style.display = needAuth ? 'inline-block' : 'none';
+  $('btn-auth').disabled = !!s.auth_pending;
+  $('btn-refresh').style.display = needAuth ? 'none' : 'inline-block';
+
+  const b = $('banner');
+  if (s.auth_pending && !s.authed) {
+    b.className = 'banner show warn';
+    b.innerHTML = '正在完成授权，凭据将在后台保存…' +
+      '<span style="opacity:.65;margin-left:8px">回调地址 ' + (s.callback_url || '') + '</span>';
+  } else if (needAuth) {
+    b.className = 'banner show warn';
+    const tip = s.auth_error
+      ? '授权失败：' + esc(s.auth_error) + '。'
+      : '尚未完成 EVE 授权。';
+    b.innerHTML = tip +
+      '<a href="/auth/start" style="margin-left:8px;font-weight:600">立即授权 →</a>' +
+      '<span style="opacity:.65;margin-left:8px">回调地址需为 ' + (s.callback_url || '') + '</span>';
+  } else if (s.error) {
+    b.className = 'banner show';
+    b.innerHTML = '同步失败：' + esc(s.error) +
+      '<a href="/auth/start" style="margin-left:10px">重新授权 →</a>';
+  } else if (s.wallet_locked) {
+    b.className = 'banner show warn';
+    b.textContent = '钱包数据不可读（需要 Director 角色），当前总价值仅统计资产部分。';
+  } else {
+    b.className = 'banner';
+    b.textContent = '';
+  }
+  $('btn-refresh').disabled = s.refreshing || !s.authed;
+}
+
+function tickCountdown() {
+  if (!STATUS || !STATUS.next_fetch) return;
+  const left = STATUS.next_fetch - Math.floor(Date.now() / 1000) + timerTick * 0;
+  if (left <= 0) { $('next-time').textContent = '即将同步'; return; }
+  const m = Math.floor(left / 60), sec = left % 60;
+  $('next-time').textContent = `${two(m)}:${two(sec)}`;
+}
+
+/* ---------- 数据 ---------- */
+async function loadTree() {
+  try {
+    const r = await fetch('/api/tree', { cache: 'no-store' });
+    TREE = await r.json();
+  } catch (e) { return; }
+  renderStats();
+  renderTree();
+}
+
+function renderStats() {
+  const t = TREE || {};
+  const pct = t.item_count ? Math.round((t.priced_count / t.item_count) * 100) : 0;
+  $('stats').innerHTML = `
+    <div class="stat">
+      <div class="k">总价值</div>
+      <div class="v">${iskShort(t.total || 0)}<small>ISK</small></div>
+      <div class="f">${iskFull(t.total || 0)} ISK</div>
+    </div>
+    <div class="stat">
+      <div class="k">军团钱包现金</div>
+      <div class="v">${iskShort(t.isk || 0)}<small>ISK</small></div>
+      <div class="f">${(t.wallet_locked ? '权限不足，未计入' : '全部钱包分部合计')}</div>
+    </div>
+    <div class="stat">
+      <div class="k">机库资产价值</div>
+      <div class="v">${iskShort(t.asset_value || 0)}<small>ISK</small></div>
+      <div class="f">${t.hangar_count || 0} 个机库位置 · ${iskShort(t.asset_value || 0)} ISK</div>
+    </div>
+    <div class="stat">
+      <div class="k">物品 / 舰船</div>
+      <div class="v">${(t.item_count || 0).toLocaleString()}<small>件</small></div>
+      <div class="f">${t.ship_count || 0} 艘舰船 · ${(t.ships || []).length} 种船型 · 估价覆盖 ${pct}%</div>
+    </div>`;
+  renderShips(t);
+}
+
+function renderShips(t) {
+  const ships = t.ships || [];
+  const panel = $('ship-panel');
+  if (!ships.length) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  $('ship-total').innerHTML = `<span class="chip">共 <b>${t.ship_count}</b> 艘 · <b>${ships.length}</b> 种船型</span>`;
+  $('ship-list').innerHTML = ships.map((s) =>
+    `<span class="chip" title="${esc(s.name)} · 船体价值 ${iskFull(s.value)} ISK">${esc(s.name)} <b>×${s.count}</b></span>`
+  ).join('');
+}
+
+function badge(node) {
+  if (node.kind === 'location') return '<span class="badge loc">位置</span>';
+  if (node.kind === 'hangar') return '<span class="badge hgr">机库</span>';
+  if (node.kind === 'ship') return '<span class="badge ship">成船</span>';
+  if (node.kind === 'container') return '<span class="badge cont">容器</span>';
+  return '';
+}
+
+function rowHtml(node, depth, parentValue, keyPath) {
+  const share = parentValue > 0 ? (node.value / parentValue) * 100 : 0;
+  const caret = node.child_count > 0
+    ? `<button class="caret" data-key="${keyPath}">▶</button>`
+    : `<span class="caret none">•</span>`;
+  return `<div class="row ${depth === 0 ? 'lv0' : ''}" data-key="${keyPath}" data-depth="${depth}">
+    <div class="name" style="padding-left:${depth * 17}px">
+      ${caret}<span class="nm" title="${esc(node.name)}">${esc(node.name)}</span>${badge(node)}
+    </div>
+    <div class="num hide-sm">${node.qty > 1 ? node.qty.toLocaleString() : (node.qty === 1 ? '1' : '')}</div>
+    <div class="num hide-sm">${node.price > 0 ? iskShort(node.price) : '—'}</div>
+    <div class="num val">${iskShort(node.value)}</div>
+    <div class="num hide-sm">
+      <div class="share">${share.toFixed(1)}%</div>
+      <div class="bar"><i style="width:${Math.min(100, share).toFixed(1)}%"></i></div>
+    </div>
+  </div>`;
+}
+
+function renderTree() {
+  const rows = $('rows');
+  if (!TREE || !TREE.nodes || !TREE.nodes.length) {
+    rows.innerHTML = `<div class="empty">${emptyText()}</div>`;
+    return;
+  }
+  const q = $('search').value.trim().toLowerCase();
+  if (q) { renderSearch(q); return; }
+  rows.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  let idx = 0;
+  for (const n of TREE.nodes) {
+    const keyPath = `n${idx++}`;
+    const d = document.createElement('div');
+    d.dataset.wrap = keyPath;
+    d.dataset.depth = 0;
+    d.innerHTML = rowHtml(n, 0, TREE.asset_value, keyPath);
+    frag.appendChild(d);
+    if (expanded.has(keyPath)) {
+      frag.appendChild(childrenEl(n, 1, n.value, keyPath));
+    }
+  }
+  rows.appendChild(frag);
+}
+
+function childrenEl(node, depth, parentValue, keyPath) {
+  const box = document.createElement('div');
+  box.id = 'c-' + keyPath;
+  box.dataset.children = keyPath;
+  node.children.forEach((c, i) => {
+    const kp = `${keyPath}.${i}`;
+    const d = document.createElement('div');
+    d.dataset.wrap = kp;
+    d.dataset.depth = depth;
+    d.innerHTML = rowHtml(c, depth, parentValue, kp);
+    box.appendChild(d);
+    if (expanded.has(kp)) box.appendChild(childrenEl(c, depth + 1, c.value, kp));
+  });
+  return box;
+}
+
+function emptyText() {
+  if (!STATUS) return '加载中…';
+  if (!STATUS.configured) return '尚未配置 ESI 应用，请点击右上角「设置」完成一次性配置。';
+  if (!STATUS.authed) return '尚未授权 EVE 账号，请点击「设置 → 去授权」。';
+  if (STATUS.refreshing) return '正在从 ESI 拉取军团资产…';
+  return '暂无资产数据。可能该角色没有军团资产读取权限（需要 Accountant 或 Director 角色）。';
+}
+
+/* ---------- 搜索 ---------- */
+function renderSearch(q) {
+  const rows = $('rows');
+  const out = [];
+  const walk = (nodes, path, depth) => {
+    for (const n of nodes) {
+      if (out.length >= 300) return;
+      const p = path ? path + ' / ' + n.name : n.name;
+      if (n.name.toLowerCase().includes(q)) out.push({ n, p, depth });
+      if (n.children && n.children.length) walk(n.children, p, depth + 1);
+    }
+  };
+  walk(TREE.nodes, '', 0);
+  if (!out.length) {
+    rows.innerHTML = '<div class="empty">没有匹配的物品。</div>';
+    return;
+  }
+  rows.innerHTML = out.map(({ n, p }) => `
+    <div class="row">
+      <div class="name">
+        <span class="caret none">•</span>
+        <span class="nm" title="${esc(n.name)}">${esc(n.name)}</span>
+        <span style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p)}</span>
+      </div>
+      <div class="num">${n.qty > 1 ? n.qty.toLocaleString() : ''}</div>
+      <div class="num hide-sm">${n.price > 0 ? iskShort(n.price) : '—'}</div>
+      <div class="num val">${iskShort(n.value)}</div>
+      <div class="num hide-sm"></div>
+    </div>`).join('');
+}
+
+/* ---------- 交互 ---------- */
+$('rows').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('.caret');
+  if (!btn || btn.classList.contains('none')) return;
+  const kp = btn.dataset.key;
+  const wrap = document.querySelector(`[data-wrap="${kp}"]`);
+  if (!wrap) return;
+  const existing = document.getElementById('c-' + kp);
+  if (expanded.has(kp)) {
+    expanded.delete(kp);
+    btn.classList.remove('open');
+    if (existing) existing.remove();
+  } else {
+    expanded.add(kp);
+    btn.classList.add('open');
+    if (!existing) {
+      const node = findNode(kp);
+      if (node) wrap.appendChild(childrenEl(node, Number(wrap.dataset.depth || 0) + 1, node.value, kp));
+    }
+  }
+});
+
+function findNode(kp) {
+  if (!TREE) return null;
+  const parts = kp.split('.').slice(1).map(Number);
+  let cur = TREE.nodes[Number(kp.split('.')[0].slice(1))];
+  for (const p of parts) {
+    if (!cur || !cur.children) return null;
+    cur = cur.children[p];
+  }
+  return cur;
+}
+
+$('btn-expand').onclick = () => {
+  if (!TREE) return;
+  TREE.nodes.forEach((n, i) => expanded.add(`n${i}`));
+  renderTree();
+  toast('已展开所有机库，可继续点击下钻');
+};
+$('btn-collapse').onclick = () => { expanded.clear(); renderTree(); };
+let searchH;
+$('search').addEventListener('input', () => {
+  clearTimeout(searchH);
+  searchH = setTimeout(renderTree, 220);
+});
+
+$('btn-auth').onclick = () => { window.location.href = '/auth/start'; };
+
+$('btn-refresh').onclick = async () => {
+  $('btn-refresh').disabled = true;
+  const r = await fetch('/api/refresh', { method: 'POST' });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); $('btn-refresh').disabled = false; return; }
+  toast('已开始刷新');
+  setTimeout(loadStatus, 800);
+};
+
+/* ---------- 设置 / 向导 ---------- */
+$('btn-settings').onclick = () => {
+  if (STATUS && !STATUS.configured) showSetup();
+  else showSettings();
+};
+$('btn-hangars').onclick = showHangarNames;
+$('mask').addEventListener('click', (e) => { if (e.target === $('mask')) closeModal(); });
+function closeModal() { $('mask').classList.remove('show'); $('modal').style.width = ''; }
+
+const DEFAULT_HANGARS = ['共享', '散打', '生产', '建制', '工业', '旗舰', '机密'];
+
+function showHangarNames() {
+  const cur = (STATUS && Array.isArray(STATUS.hangar_names) && STATUS.hangar_names.length === 7)
+    ? STATUS.hangar_names : DEFAULT_HANGARS;
+  $('modal').innerHTML = `
+    <h3>机库名称</h3>
+    <p class="desc">不同军团对 1-7 号机库的叫法不同（最多 7 个），名称只影响显示，不影响估值。<br>留空则显示为「机库 N」。</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+      ${cur.map((n, i) => `<div class="field"><label>机库 ${i + 1}</label>
+        <input class="hname" data-i="${i}" value="${esc(n || '')}" maxlength="20" placeholder="机库 ${i + 1}"></div>`).join('')}
+    </div>
+    <div class="foot" style="justify-content:space-between">
+      <button class="btn" id="btn-hreset">恢复默认</button>
+      <div style="display:flex;gap:9px">
+        <button class="btn" id="btn-hcancel">取消</button>
+        <button class="btn primary" id="btn-hsave">保存</button>
+      </div>
+    </div>`;
+  $('mask').classList.add('show');
+  $('btn-hcancel').onclick = closeModal;
+  $('btn-hreset').onclick = () => {
+    $('modal').querySelectorAll('.hname').forEach((el, i) => { el.value = DEFAULT_HANGARS[i]; });
+  };
+  $('btn-hsave').onclick = saveHangarNames;
+}
+
+async function saveHangarNames() {
+  const names = [...$('modal').querySelectorAll('.hname')].map((el) => el.value.trim());
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hangar_names: names }),
+  });
+  const j = await r.json();
+  if (!j.ok) { toast('保存失败'); return; }
+  closeModal();
+  toast('机库名称已保存');
+  await loadStatus();
+  TREE = null; expanded.clear();
+  await loadTree();
+}
+
+function scopeTags() {
+  return [
+    'esi-assets.read_corporation_assets.v1',
+    'esi-wallet.read_corporation_wallets.v1',
+    'esi-universe.read_structures.v1',
+  ].map((s) => `<span class="scope">${s}</span>`).join('');
+}
+
+function showSetup() {
+  if (!STATUS) return;
+  const cb = STATUS.callback_url || 'http://localhost:18000/auth/callback';
+  $('modal').innerHTML = `
+    <h3>首次配置</h3>
+    <p class="desc">程序需要你自己的 EVE ESI 应用来读取军团资产，凭证只保存在本机
+      <code style="color:#9fdcff">%APPDATA%\\EveCorpAssets\\config.json</code>。</p>
+    <ol class="steps">
+      <li>打开 <a href="https://developers.eveonline.com/applications" target="_blank" rel="noreferrer">developers.eveonline.com</a>，点 Create New Application。</li>
+      <li>Connection Type 选 <b>Authentication &amp; API Access</b>。</li>
+      <li>Callback URL 填下面这个地址（端口固定，需完全一致）：</li>
+    </ol>
+    <div class="copy"><span>${esc(cb)}</span><button data-copy="${esc(cb)}">复制</button></div>
+    <p class="desc" style="margin:12px 0 8px">Scopes 勾选：</p>
+    <div style="margin-bottom:16px">${scopeTags()}</div>
+    <div class="field"><label>Client ID</label><input id="in-id" placeholder="例如 0a1b2c3d..." value="${esc(STATUS.client_id || '')}"></div>
+    <div class="field"><label>Client Secret</label><input id="in-secret" type="password" placeholder="只保存在本机"></div>
+    <div class="field"><label>自动同步周期</label>
+      <select id="in-min">
+        <option value="15">15 分钟</option>
+        <option value="30" selected>30 分钟</option>
+        <option value="60">60 分钟</option>
+        <option value="120">120 分钟</option>
+      </select>
+      <div class="hint">ESI 资产缓存约 20 分钟，周期过短不会拿到更新数据。</div>
+    </div>
+    <div class="foot">
+      <button class="btn primary" id="btn-save-auth">保存并去授权</button>
+    </div>`;
+  $('mask').classList.add('show');
+  $('modal').querySelectorAll('[data-copy]').forEach((b) => {
+    b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast('已复制'); };
+  });
+  $('btn-save-auth').onclick = saveAndAuth;
+}
+
+function showSettings() {
+  if (!STATUS) return;
+  const cb = STATUS.callback_url || '';
+  const authed = !!STATUS.authed;
+  const foot = authed
+    ? `<button class="btn" id="btn-logout">取消授权</button>
+       <div style="display:flex;gap:9px">
+         <button class="btn" id="btn-reauth">重新授权</button>
+         <button class="btn" id="btn-close">关闭</button>
+         <button class="btn primary" id="btn-save">保存</button>
+       </div>`
+    : `<span style="font-size:11.5px;color:var(--muted);align-self:center">尚未授权</span>
+       <div style="display:flex;gap:9px">
+         <button class="btn" id="btn-close">关闭</button>
+         <button class="btn primary" id="btn-auth-inline">保存并去授权</button>
+       </div>`;
+  $('modal').innerHTML = `
+    <h3>设置</h3>
+    <p class="desc">当前授权角色：<b>${esc(STATUS.character_name || '未授权')}</b>
+      ${STATUS.corp_name ? '· 军团 ' + esc(STATUS.corp_name) : ''}<br>
+      回调地址（固定）：<code style="color:#9fdcff">${esc(cb)}</code></p>
+    <div class="field"><label>Client ID</label><input id="in-id" value="${esc(STATUS.client_id || '')}"></div>
+    <div class="field"><label>Client Secret</label><input id="in-secret" type="password" placeholder="留空表示不修改"></div>
+    <div class="field"><label>自动同步周期</label>
+      <select id="in-min">
+        ${[15, 30, 60, 120].map((m) => `<option value="${m}" ${STATUS.refresh_minutes === m ? 'selected' : ''}>${m} 分钟</option>`).join('')}
+      </select>
+    </div>
+    <div class="foot" style="justify-content:space-between">${foot}</div>`;
+  $('mask').classList.add('show');
+  $('btn-close').onclick = closeModal;
+  $('btn-save').onclick = () => saveSettings(false);
+  if ($('btn-auth-inline')) $('btn-auth-inline').onclick = () => saveSettings(true);
+  if ($('btn-reauth')) $('btn-reauth').onclick = () => saveSettings(true);
+  if ($('btn-logout')) {
+    $('btn-logout').onclick = async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      TREE = null; expanded.clear();
+      toast('已取消授权，可重新授权');
+      await loadStatus();
+      renderStats(); renderTree();
+      showSettings();
+    };
+  }
+}
+
+async function saveSettings(goAuth) {
+  const body = {
+    client_id: $('in-id').value.trim(),
+    client_secret: $('in-secret').value,
+    refresh_minutes: Number($('in-min').value),
+  };
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!j.ok) { toast('保存失败'); return; }
+  if (goAuth) {
+    if (!j.configured) { toast('请填写 Client ID 与 Secret'); return; }
+    window.location.href = '/auth/start';
+    return;
+  }
+  toast('已保存');
+  closeModal();
+  loadStatus();
+}
+
+async function saveAndAuth() {
+  const body = {
+    client_id: $('in-id').value.trim(),
+    client_secret: $('in-secret').value,
+    refresh_minutes: Number($('in-min').value),
+  };
+  if (!body.client_id || !body.client_secret) { toast('请填写 Client ID 与 Secret'); return; }
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!j.ok) { toast('保存失败'); return; }
+  window.location.href = '/auth/start';
+}
+
+/* ---------- 纳税报表 ---------- */
+let TAX = null;
+let taxYear = '';
+let taxOpen = new Set();
+let taxSort = { key: 'total', dir: -1 };
+let taxSearchH;
+let taxSeenAt = 0;
+
+const CHAR_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6',
+  '#60a5fa', '#f87171', '#2dd4bf', '#fb923c', '#c084fc', '#e879f9', '#84cc16'];
+const charColor = (i) => CHAR_COLORS[i % CHAR_COLORS.length];
+
+document.querySelectorAll('.tab').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+    const v = b.dataset.view;
+    $('view-assets').style.display = v === 'assets' ? '' : 'none';
+    $('view-tax').style.display = v === 'tax' ? '' : 'none';
+    if (v === 'tax') loadTax();
+  };
+});
+
+async function loadTax() {
+  try {
+    const r = await fetch('/api/tax', { cache: 'no-store' });
+    TAX = await r.json();
+  } catch (e) { return; }
+  renderTax();
+}
+
+const cellVal = (c) => (c ? (c.tax || 0) : 0);
+const taxMonthLabel = (m, singleYear) =>
+  singleYear ? `${Number(m.slice(5, 7))}月` : `${m.slice(2, 4)}/${m.slice(5, 7)}`;
+const pctText = (v, base) => (base > 0 ? (v / base * 100).toFixed(1) + '%' : '—');
+
+function taxEmptyText() {
+  if (!TAX) return '加载中…';
+  if (!TAX.authed) return '尚未授权 EVE 账号，授权后即可同步军团钱包流水。';
+  if (!TAX.entry_count) return '暂无纳税记录。点击右上角「同步流水」从 ESI 拉取，首次需要一点时间。';
+  return '当前筛选下没有记录。';
+}
+
+function renderTax() {
+  const t = TAX;
+  if (!t) return;
+  const all = t.months || [];
+  // 年度切换：默认当前年度，固定绘制 1-12 月（没数据也留格子）
+  const curYear = String(new Date().getFullYear());
+  const years = (t.years || []).slice();
+  if (years.indexOf(curYear) < 0) years.push(curYear);
+  years.sort((a, b) => Number(b) - Number(a));
+  if (!taxYear || years.indexOf(taxYear) < 0) taxYear = curYear;
+  const months = [];
+  for (let i = 1; i <= 12; i++) months.push(`${taxYear}-${String(i).padStart(2, '0')}`);
+  const singleYear = true;
+
+  $('tax-year').innerHTML = years.map((y) => `<option value="${y}">${y} 年</option>`).join('');
+  $('tax-year').value = taxYear;
+  $('btn-tax-sync').disabled = !!t.fetching;
+
+  // 概览
+  const persons = t.persons || [];
+  const latest = all.length ? all[all.length - 1] : '';
+  const latestVal = latest
+    ? persons.reduce((s, p) => s + cellVal((p.months || {})[latest]), 0)
+    : 0;
+  const members = persons.filter((p) => p.key !== 'public').length;
+  const chars = persons.reduce((s, p) => s + (p.characters || []).length, 0);
+  const state = t.fetching ? '同步中…' : (t.authed ? '已就绪' : '未授权');
+  $('tax-stats').innerHTML = `
+    <div class="stat">
+      <div class="k">累计已缴税</div>
+      <div class="v">${iskShort(t.total || 0)}<small>ISK</small></div>
+      <div class="f">${iskFull(t.total || 0)} ISK · ${t.count || 0} 笔</div>
+    </div>
+    <div class="stat">
+      <div class="k">最近一个月${latest ? ' · ' + latest : ''}</div>
+      <div class="v">${iskShort(latestVal)}<small>ISK</small></div>
+      <div class="f">该月全部成员合计</div>
+    </div>
+    <div class="stat">
+      <div class="k">成员 / 角色</div>
+      <div class="v">${members}<small>人</small></div>
+      <div class="f">${chars} 个角色 · 可合并为同一人</div>
+    </div>
+    <div class="stat">
+      <div class="k">归档状态</div>
+      <div class="v" style="font-size:19px">${state}</div>
+      <div class="f">${t.entry_count || 0} 条税记录${t.oldest ? ' · 起 ' + String(t.oldest).slice(0, 10) : ''}</div>
+    </div>`;
+
+  const q = ($('tax-search').value || '').trim().toLowerCase();
+  const sumOf = (p) => months.reduce((s, m) => s + cellVal((p.months || {})[m]), 0);
+  let list = persons.filter((p) => {
+    if (!q) return true;
+    if ((p.name || '').toLowerCase().includes(q)) return true;
+    return (p.characters || []).some((c) => (c.name || '').toLowerCase().includes(q));
+  });
+
+  // 排序：点击表头切换正序 / 倒序
+  const sk = taxSort.key;
+  const sd = taxSort.dir;
+  list.sort((a, b) => {
+    if (sk === 'name') return a.name.localeCompare(b.name, 'zh') * sd;
+    let va, vb;
+    if (sk === 'count') { va = a.count || 0; vb = b.count || 0; }
+    else if (sk === 'total') { va = sumOf(a); vb = sumOf(b); }
+    else { va = cellVal((a.months || {})[sk]); vb = cellVal((b.months || {})[sk]); }
+    return (va - vb) * sd;
+  });
+
+  const grand = list.reduce((s, p) => s + sumOf(p), 0);
+  const arrow = (k) => (sk === k ? `<span class="sarrow">${sd > 0 ? '▲' : '▼'}</span>` : '');
+  const thCls = (k) => `sortable${sk === k ? ' sorted' : ''}`;
+  const colCount = months.length + 2;
+
+  // 每月前三名（按全部成员，不受搜索影响）
+  const rank = {};
+  months.forEach((m) => {
+    const top = persons
+      .map((p) => ({ key: p.key, v: cellVal((p.months || {})[m]) }))
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v)
+      .slice(0, 3);
+    const map = {};
+    top.forEach((x, i) => { map[x.key] = i + 1; });
+    rank[m] = map;
+  });
+  const RK = ['', '1st', '2nd', '3rd'];
+
+  let head = `<tr><th class="l ${thCls('name')}" data-sort="name">成员 / 角色${arrow('name')}</th>`;
+  months.forEach((m) => {
+    head += `<th class="${thCls(m)}" data-sort="${m}">${taxMonthLabel(m, singleYear)}${arrow(m)}</th>`;
+  });
+  head += `<th class="${thCls('total')}" data-sort="total">合计${arrow('total')}</th></tr>`;
+  $('tax-thead').innerHTML = head;
+
+  if (!list.length) {
+    $('tax-body').innerHTML =
+      `<tr><td class="l" colspan="${colCount}"><div class="empty">${taxEmptyText()}</div></td></tr>`;
+    return;
+  }
+
+  // 合计行置顶
+  let body = '<tr class="totalrow"><td class="l">合计</td>';
+  months.forEach((m) => {
+    const v = list.reduce((s, p) => s + cellVal((p.months || {})[m]), 0);
+    body += `<td>${v > 0 ? iskShort(v) : '—'}</td>`;
+  });
+  body += `<td>${iskShort(grand)}</td></tr>`;
+
+  list.slice(0, 300).forEach((p) => {
+    const total = sumOf(p);
+    const charsOf = p.characters || [];
+    const tags = (p.merged ? `<span class="tagp">${charsOf.length} 角色</span>` : '')
+      + (p.key === 'public' ? '<span class="tagx">公共</span>' : '');
+    body += `<tr class="person" data-key="${esc(p.key)}">
+      <td class="l"><div class="pname"><span class="nm2" title="${esc(p.name)}">${esc(p.name)}</span>${tags}</div></td>`;
+    months.forEach((m) => {
+      const v = cellVal((p.months || {})[m]);
+      const r = rank[m][p.key];
+      const badge = r ? `<span class="rk rk${r}">${RK[r]}</span>` : '';
+      body += `<td>${badge}${v > 0 ? iskShort(v) : '—'}</td>`;
+    });
+    body += `<td><b>${iskShort(total)}</b></td></tr>`;
+    if (taxOpen.has(p.key)) body += taxDetailRow(p, months, total);
+  });
+  $('tax-body').innerHTML = body;
+}
+
+function taxDetailRow(p, months, total) {
+  const chars = p.characters || [];
+  const types = {};
+  months.forEach((m) => {
+    const c = (p.months || {})[m];
+    if (!c) return;
+    Object.entries(c.types || {}).forEach(([k, v]) => { types[k] = (types[k] || 0) + v; });
+  });
+  const typeText = Object.entries(types)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${esc(k)} ${iskShort(v)}`)
+    .join(' · ') || '—';
+  const bar = chars.length
+    ? '<div class="sbig">' + chars.map((c, i) => {
+      const w = total > 0 ? (c.total / total) * 100 : 0;
+      return `<i style="width:${w}%;background:${charColor(i)}" title="${esc(c.name)}"></i>`;
+    }).join('') + '</div>'
+      + '<div class="legend">' + chars.map((c, i) =>
+        `<span><b style="background:${charColor(i)}"></b>${esc(c.name)} `
+        + `${iskShort(c.total || 0)} · ${pctText(c.total || 0, total)}</span>`).join('') + '</div>'
+    : '<div class="pempty">该成员没有可归属的角色。</div>';
+  return `<tr class="detail"><td colspan="${months.length + 2}">
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">角色占比（合计 100%）</div>
+    ${bar}
+    <div style="margin-top:11px">税种构成：${typeText}</div>
+    <div style="color:var(--muted);margin-top:2px">区间合计 ${iskFull(total)} ISK</div>
+  </td></tr>`;
+}
+
+$('tax-body').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr.person');
+  if (!tr) return;
+  const k = tr.dataset.key;
+  if (taxOpen.has(k)) taxOpen.delete(k); else taxOpen.add(k);
+  renderTax();
+});
+$('tax-thead').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-sort]');
+  if (!th) return;
+  const k = th.dataset.sort;
+  if (taxSort.key === k) taxSort.dir = -taxSort.dir;
+  else taxSort = { key: k, dir: k === 'name' ? 1 : -1 };
+  renderTax();
+});
+$('tax-year').addEventListener('change', () => { taxYear = $('tax-year').value; renderTax(); });
+$('tax-search').addEventListener('input', () => {
+  clearTimeout(taxSearchH);
+  taxSearchH = setTimeout(renderTax, 180);
+});
+
+$('btn-tax-sync').onclick = async () => {
+  $('btn-tax-sync').disabled = true;
+  const r = await fetch('/api/tax/refresh', { method: 'POST' });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); $('btn-tax-sync').disabled = false; return; }
+  if (j.skipped) { toast(j.message || '钱包流水有缓存周期，请稍后再同步'); $('btn-tax-sync').disabled = false; return; }
+  toast('已开始同步钱包流水');
+  pollTaxSync(Date.now());
+};
+
+async function pollTaxSync(t0) {
+  await loadTax();
+  if (TAX && TAX.fetching && Date.now() - t0 < 90000) {
+    setTimeout(() => pollTaxSync(t0), 1500);
+    return;
+  }
+  $('btn-tax-sync').disabled = false;
+}
+
+/* ---------- 合并角色 ---------- */
+$('btn-people').onclick = () => {
+  if (!TAX) { toast('报表尚未加载'); return; }
+  if (!(TAX.known || []).length) { toast('还没有角色记录，请先同步行情流水'); return; }
+  showPeople();
+};
+
+function showPeople() {
+  const known = TAX.known || [];
+  const paid = {};
+  (TAX.persons || []).forEach((p) => (p.characters || []).forEach((c) => {
+    paid[c.id] = (paid[c.id] || 0) + (c.total || 0);
+  }));
+  const nameOf = {};
+  known.forEach((c) => { nameOf[c.id] = c.name; });
+  let draft = (TAX.persons_cfg || []).map((p) => ({
+    id: p.id, name: p.name, characters: [...(p.characters || [])],
+  }));
+  const removed = [];
+  let q = '';
+  let onlyUnmerged = false;
+
+  $('modal').innerHTML = `
+    <h3>合并角色 / 成员管理</h3>
+    <p class="desc">同一位玩家可能用多个角色缴税。把角色归属到同一个成员，报表就会合并统计；
+    一个角色只能属于一个成员，未归属的角色各自独立成行。</p>
+    <div class="mstat" id="p-stat"></div>
+    <div class="pmgrid">
+      <div class="pblock">
+        <div class="bh"><span style="flex:1">已合并成员</span><span id="p-cnt"></span></div>
+        <div style="padding:9px 11px;display:flex;gap:8px;border-bottom:1px solid var(--line)">
+          <input class="minput" id="p-new" placeholder="新成员名称" style="flex:1;min-width:0">
+          <button class="btn" id="p-add">新建</button>
+        </div>
+        <div class="bl" id="p-list"></div>
+      </div>
+      <div class="pblock">
+        <div class="bh"><span style="flex:1">全部角色</span>
+          <label class="swt"><input type="checkbox" id="p-only" style="accent-color:var(--accent)"> 只看未合并</label>
+        </div>
+        <div style="padding:9px 11px;border-bottom:1px solid var(--line)">
+          <input class="minput" id="p-q" placeholder="搜索角色" style="width:100%">
+        </div>
+        <div class="charlist" id="p-chars"></div>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn" id="p-cancel">取消</button>
+      <button class="btn primary" id="p-save">保存</button>
+    </div>`;
+  $('modal').style.width = 'min(920px,100%)';
+  $('mask').classList.add('show');
+
+  const ownerOf = (cid) => {
+    for (const p of draft) if (p.characters.includes(cid)) return p.id;
+    return '';
+  };
+
+  const paintStat = () => {
+    const assigned = new Set();
+    draft.forEach((p) => p.characters.forEach((c) => assigned.add(c)));
+    const un = known.filter((c) => !assigned.has(c.id)).length;
+    $('p-stat').textContent =
+      `已合并 ${draft.length} 位成员 / ${assigned.size} 个角色 · 还有 ${un} 个角色未合并`;
+    $('p-cnt').textContent = `${draft.length} 人`;
+  };
+
+  const paintChars = () => {
+    let visible = known.filter((c) => !q || (c.name || '').toLowerCase().includes(q));
+    if (onlyUnmerged) visible = visible.filter((c) => !ownerOf(c.id));
+    const shown = visible.slice(0, 400);
+    $('p-chars').innerHTML = shown.length
+      ? shown.map((c) => {
+        const cur = ownerOf(c.id);
+        const opts = ['<option value="">未归属</option>'].concat(
+          draft.map((p) => `<option value="${esc(p.id)}"${cur === p.id ? ' selected' : ''}>${esc(p.name || '未命名')}</option>`)
+        ).join('');
+        return `<div class="charrow"><span class="nm3" title="${esc(c.name)}">${esc(c.name)}</span>
+          <span class="amt">${iskShort(paid[c.id] || 0)}</span>
+          <select class="sel p-sel" data-cid="${c.id}">${opts}</select></div>`;
+      }).join('')
+      : '<div class="pempty">没有匹配的角色。</div>';
+    $('p-chars').querySelectorAll('.p-sel').forEach((s) => {
+      s.onchange = () => {
+        const cid = Number(s.dataset.cid);
+        draft.forEach((p) => { p.characters = p.characters.filter((x) => x !== cid); });
+        if (s.value) {
+          const t = draft.find((p) => p.id === s.value);
+          if (t) t.characters.push(cid);
+        }
+        paintList();
+        paintStat();
+        if (onlyUnmerged) paintChars();
+      };
+    });
+  };
+
+  const paintList = () => {
+    $('p-list').innerHTML = draft.length
+      ? draft.map((p, i) => `<div class="pcard">
+          <input class="minput p-name" data-i="${i}" value="${esc(p.name)}" placeholder="成员名称">
+          <span class="cnt">${p.characters.length} 角色</span>
+          <button class="x" data-del="${i}">删除</button>
+        </div>
+        ${p.characters.length ? `<div class="pmini">${p.characters
+          .map((c) => `<span>${esc(nameOf[c] || ('角色 #' + c))}</span>`).join('')}</div>` : ''}`).join('')
+      : '<div class="pempty">还没有合并成员。新建成员后把多个角色选给它即可合并。</div>';
+    $('p-list').querySelectorAll('.p-name').forEach((el) => {
+      el.oninput = () => { draft[Number(el.dataset.i)].name = el.value; };
+    });
+    $('p-list').querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = () => {
+        const p = draft[Number(b.dataset.del)];
+        if (!String(p.id).startsWith('new')) removed.push(p.id);
+        draft.splice(Number(b.dataset.del), 1);
+        paintList();
+        paintChars();
+        paintStat();
+      };
+    });
+  };
+
+  $('p-add').onclick = () => {
+    const nm = ($('p-new').value || '').trim();
+    draft.push({ id: 'new' + Date.now() + Math.floor(Math.random() * 1000), name: nm || '新成员', characters: [] });
+    $('p-new').value = '';
+    paintList();
+    paintChars();
+    paintStat();
+  };
+  $('p-q').oninput = () => { q = ($('p-q').value || '').trim().toLowerCase(); paintChars(); };
+  $('p-only').onchange = () => { onlyUnmerged = $('p-only').checked; paintChars(); };
+  $('p-cancel').onclick = closeModal;
+  $('p-save').onclick = async () => {
+    $('p-save').disabled = true;
+    for (const id of removed) {
+      await fetch('/api/tax/people', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id }),
+      });
+    }
+    for (const p of draft) {
+      if (!p.characters.length) continue;
+      const isNew = String(p.id).startsWith('new');
+      await fetch('/api/tax/people', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save',
+          id: isNew ? '' : p.id,
+          name: (p.name || '').trim() || '未命名成员',
+          characters: p.characters,
+        }),
+      });
+    }
+    closeModal();
+    toast('成员合并已保存');
+    await loadTax();
+  };
+
+  paintList();
+  paintChars();
+  paintStat();
+}
+
+/* ---------- 启动 ---------- */
+loadStatus();
+setInterval(loadStatus, 5000);
+setInterval(() => { timerTick++; tickCountdown(); }, 1000);
+</script>
+</body>
+</html>
