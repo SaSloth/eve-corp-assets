@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod doctrine;
 mod esi;
 mod fitting;
 mod model;
+mod sde;
 mod store;
 mod tax;
 
@@ -42,6 +44,8 @@ struct App {
     tax_people: TaxPeople,
     tax_fetching: bool,
     tax_next: i64,
+    /// 建制配置与机库船体数量历史
+    doctrine: doctrine::DoctrineStore,
 }
 
 type State = Arc<Mutex<App>>;
@@ -71,6 +75,7 @@ fn main() {
     let ship_types: HashSet<i64> = ship_cache.ships.iter().copied().collect();
     let tax_archive: TaxArchive = store.load("tax_journal.json");
     let tax_people: TaxPeople = store.load("tax_people.json");
+    let doctrine_store: doctrine::DoctrineStore = store.load("doctrine.json");
     // 钱包流水缓存约 20 分钟，同步间隔不小于 15 分钟
     let tax_next = if tax_archive.fetched_at > 0 {
         tax_archive.fetched_at + 900
@@ -104,6 +109,7 @@ fn main() {
         tax_people,
         tax_fetching: false,
         tax_next,
+        doctrine: doctrine_store,
     }));
 
     // 固定端口：被占用时提示并退出，避免回调地址与注册地址不一致
@@ -392,6 +398,76 @@ fn handle(mut req: Request, state: &State) {
                     "kinds": items.len(),
                 }),
             )
+        }
+        ("GET", "/api/doctrine") => match build_doctrine(&state) {
+            Ok(v) => json(req, 200, v),
+            Err(e) => json(req, 400, serde_json::json!({"error": e})),
+        },
+        ("POST", "/api/doctrine") => {
+            let mut raw = String::new();
+            let _ = req.as_reader().read_to_string(&mut raw);
+            let v: serde_json::Value = match serde_json::from_str(&raw) {
+                Ok(v) => v,
+                Err(_) => return json(req, 400, serde_json::json!({"error": "请求格式错误"})),
+            };
+            if let Some(arr) = v.get("configs").and_then(|x| x.as_array()) {
+                let ts = now();
+                let mut list = Vec::new();
+                for (i, item) in arr.iter().enumerate() {
+                    let text = item
+                        .get("text")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let mut ship_name = item
+                        .get("ship_name")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    if ship_name.is_empty() {
+                        ship_name = doctrine::hull_from_text(&text).unwrap_or_default();
+                    }
+                    let count = item
+                        .get("count")
+                        .and_then(|x| x.as_i64())
+                        .unwrap_or(1)
+                        .clamp(1, 10_000);
+                    let id = item
+                        .get("id")
+                        .and_then(|x| x.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| format!("c{ts}{i}"));
+                    let name = item
+                        .get("name")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    list.push(doctrine::FitConfig {
+                        id,
+                        name: if name.is_empty() {
+                            ship_name.clone()
+                        } else {
+                            name
+                        },
+                        ship_name,
+                        type_id: item.get("type_id").and_then(|x| x.as_i64()).unwrap_or(0),
+                        count,
+                        text,
+                    });
+                }
+                {
+                    let mut a = state.lock().unwrap();
+                    a.doctrine.configs = list;
+                    a.store.save("doctrine.json", &a.doctrine);
+                }
+            }
+            match build_doctrine(&state) {
+                Ok(v) => json(req, 200, v),
+                Err(e) => json(req, 400, serde_json::json!({"error": e})),
+            }
         }
         ("GET", "/api/tax") => {
             let a = state.lock().unwrap();
@@ -763,6 +839,101 @@ fn do_refresh(state: State) {
     }
 }
 
+fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
+    let (snap, mut names, mut cfg_list, agent, dir, flag, label) = {
+        let a = state.lock().unwrap();
+        let snap = a
+            .snap
+            .clone()
+            .ok_or_else(|| "还没有资产数据，请先完成授权并刷新".to_string())?;
+        let (flag, label) = doctrine::doctrine_hangar(&a.cfg.hangar_names);
+        (
+            snap,
+            a.names.clone(),
+            a.doctrine.configs.clone(),
+            a.agent.clone(),
+            a.store.dir.clone(),
+            flag,
+            label,
+        )
+    };
+
+    let mut ids: HashMap<String, i64> = names
+        .iter()
+        .map(|(id, n)| (n.to_ascii_lowercase(), *id))
+        .collect();
+
+    // 船体名与配置里的装备名统一解析
+    let mut unknown: Vec<String> = Vec::new();
+    for c in &cfg_list {
+        let ship = c.ship_name.trim();
+        if c.type_id <= 0 && !ship.is_empty() && !ids.contains_key(&ship.to_ascii_lowercase()) {
+            unknown.push(ship.to_string());
+        }
+        for l in doctrine::parse_body(&c.text) {
+            if !ids.contains_key(&l.name.to_ascii_lowercase()) {
+                unknown.push(l.name.clone());
+            }
+        }
+    }
+    unknown.sort();
+    unknown.dedup();
+    if !unknown.is_empty() {
+        for (k, (id, official)) in esi::resolve_type_ids(&agent, &unknown) {
+            ids.insert(k, id);
+            names.entry(id).or_insert(official);
+        }
+    }
+    for c in &mut cfg_list {
+        if c.type_id <= 0 {
+            if let Some(&id) = ids.get(&c.ship_name.trim().to_ascii_lowercase()) {
+                c.type_id = id;
+            }
+        }
+    }
+
+    // 收集需要属性的类型：配置里的装备 + 船上实际装着的装备
+    let hull_ids: HashSet<i64> = cfg_list.iter().map(|c| c.type_id).filter(|x| *x > 0).collect();
+    let ship_ids: HashSet<i64> = snap
+        .assets
+        .iter()
+        .filter(|a| a.location_flag == flag && hull_ids.contains(&a.type_id))
+        .map(|a| a.item_id)
+        .collect();
+    let mut needed: HashSet<i64> = HashSet::new();
+    for c in &cfg_list {
+        for l in doctrine::parse_body(&c.text) {
+            if let Some(&id) = ids.get(&l.name.to_ascii_lowercase()) {
+                needed.insert(id);
+            }
+        }
+    }
+    for a in &snap.assets {
+        if a.location_type == "item" && ship_ids.contains(&a.location_id) {
+            needed.insert(a.type_id);
+        }
+    }
+
+    let attrs = sde::load_attributes(&dir, &agent, &needed);
+    let checks = doctrine::DoctrineStore::evaluate(&cfg_list, &snap, &flag, &names, &ids, &attrs);
+
+    let history = {
+        let mut a = state.lock().unwrap();
+        a.doctrine.configs = cfg_list.clone();
+        a.doctrine.push_history(&snap, &flag, snap.fetched_at);
+        a.store.save("doctrine.json", &a.doctrine);
+        a.doctrine.history.clone()
+    };
+
+    Ok(serde_json::json!({
+        "ok": true,
+        "hangar": label,
+        "configs": cfg_list,
+        "results": checks,
+        "history": history,
+    }))
+}
+
 fn refresh_inner(state: &State) -> Result<(), String> {
     let (cfg, tokens, agent) = {
         let a = state.lock().unwrap();
@@ -915,8 +1086,10 @@ fn refresh_inner(state: &State) -> Result<(), String> {
         a.store.save("snapshot.json", &snap);
         a.store.save("prices.json", &book);
         a.store.save("names.json", &names);
-        a.store
-            .save("ship_cache.json", &a.ship_cache);
+        a.store.save("ship_cache.json", &a.ship_cache);
+        let (flag, _) = doctrine::doctrine_hangar(&a.cfg.hangar_names);
+        a.doctrine.push_history(&snap, &flag, ts);
+        a.store.save("doctrine.json", &a.doctrine);
         a.store.log(&format!(
             "刷新完成: {} 件物品, {} 个位置, {} 个舰船类型, {} 个钱包部门",
             snap.assets.len(),
