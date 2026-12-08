@@ -235,29 +235,6 @@
   .fittable .buy{color:#fbbf24;font-weight:600;}
   .fittable .ok{color:var(--up);}
   .fitmissing{font-size:12px;color:#fbbf24;line-height:1.8;padding:4px 18px 16px;}
-  .docgrid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:16px;padding:16px 18px;align-items:start;}
-  @media (max-width:1040px){.docgrid{grid-template-columns:1fr;}}
-  .doclist{display:flex;flex-direction:column;gap:10px;max-height:72vh;overflow:auto;padding-right:4px;}
-  .docblock{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:rgba(255,255,255,.015);}
-  .dbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
-  .dbhead .dbship{flex:1;min-width:0;}
-  .dbhead label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;}
-  .dbhead label input{width:66px;}
-  .dbhead .dbdrop{border:0;background:transparent;color:var(--down);font-size:16px;line-height:1;padding:2px 5px;}
-  .docblock textarea{width:100%;min-height:124px;resize:vertical;background:rgba(255,255,255,.05);
-    border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:ui-monospace,Consolas,monospace;
-    font-size:13px;line-height:1.7;padding:12px 14px;outline:none;}
-  .docblock textarea:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.06);}
-  .docresults{display:flex;flex-direction:column;gap:12px;max-height:72vh;overflow:auto;padding-right:4px;}
-  .docresult{border:1px solid var(--line);border-radius:12px;overflow:hidden;}
-  .drhead{display:flex;align-items:center;gap:9px;padding:11px 14px;background:rgba(255,255,255,.03);font-size:14px;}
-  .drhead .name{font-weight:600;font-size:14.5px;}
-  .drhead .drstat{color:var(--muted);font-size:12.5px;}
-  .docship{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.05);font-size:13.5px;}
-  .docship .drstat{margin-left:auto;color:var(--muted);font-size:12px;}
-  .docship.bad{cursor:pointer;}
-  .docship.bad:hover{background:rgba(239,68,68,.08);}
-  .docship .drlink{color:var(--accent);font-size:12px;}
   .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
   .dot.ok{background:var(--up);box-shadow:0 0 7px rgba(34,197,94,.65);}
   .dot.bad{background:var(--down);box-shadow:0 0 7px rgba(239,68,68,.65);}
@@ -285,8 +262,46 @@
   .pill{font-size:11px;padding:2px 9px;border-radius:999px;margin-left:auto;white-space:nowrap;}
   .pill.ok{color:var(--up);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.32);}
   .pill.bad{color:var(--down);background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.32);}
+  .pill.warn{color:#fbbf24;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.32);}
+  html[data-theme=light] .pill.warn{color:#a16207;background:#fffbeb;border-color:#fcd34d;}
   .docship .drlink{margin-left:2px;}
 
+  .doctabs{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 0;border-bottom:1px solid var(--line);}
+  .doctab{appearance:none;border:1px solid var(--line);border-bottom:0;background:rgba(255,255,255,.02);color:var(--muted);
+    font-family:inherit;font-size:13px;padding:8px 14px;border-radius:9px 9px 0 0;display:flex;align-items:center;gap:7px;
+    white-space:nowrap;cursor:pointer;transition:.15s;}
+  .doctab:hover{color:var(--text);}
+  .doctab.active{background:rgba(56,189,248,.10);color:#cfeeff;border-color:rgba(56,189,248,.38);}
+  .doctab .n{font-size:11px;color:var(--muted);}
+  .doctab .d{width:7px;height:7px;border-radius:50%;flex:0 0 auto;}
+  .doctab .d.ok{background:var(--up);}
+  .doctab .d.bad{background:var(--down);}
+  .docbar{display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line);}
+  .docbar .t{font-size:15px;font-weight:620;}
+  .docbar .sub{font-size:12.5px;color:var(--muted);}
+  .doctable{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .doctable th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:9px 14px;
+    border-bottom:1px solid var(--line);white-space:nowrap;}
+  .doctable td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05);}
+  .doctable tbody tr:hover td{background:rgba(255,255,255,.03);}
+  .doctable tr.bad td{background:rgba(251,113,133,.05);}
+  .doctable tr.bad{cursor:pointer;}
+  .doctable tr.bad:hover td{background:rgba(251,113,133,.10);}
+  .doctable .sname{font-weight:500;}
+  .doctable .sid{color:var(--muted);font-size:11.5px;margin-left:6px;}
+  .doctable .drlink{color:var(--accent);font-size:12.5px;}
+  .docempty{padding:34px 18px;text-align:center;color:var(--muted);font-size:13px;}
+  .field textarea{width:100%;min-height:180px;resize:vertical;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    border-radius:9px;color:var(--text);font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.7;
+    padding:10px 12px;outline:none;}
+  .field textarea:focus{border-color:rgba(56,189,248,.45);}
+  html[data-theme=light] .doctab{background:#f8fafc;}
+  html[data-theme=light] .doctab.active{background:#e0f2fe;color:#075985;border-color:#7dd3fc;}
+  html[data-theme=light] .doctable td{border-bottom-color:rgba(15,23,42,.07);}
+  html[data-theme=light] .doctable tbody tr:hover td{background:#f7f9fc;}
+  html[data-theme=light] .doctable tr.bad td{background:#fff5f6;}
+  html[data-theme=light] .doctable tr.bad:hover td{background:#ffe9ec;}
+  html[data-theme=light] .field textarea{background:#f7f9fc;color:#122033;}
   /* ---------- 浅色主题 ---------- */
   html[data-theme=light]{
     --bg:#eef2f8; --panel:rgba(15,23,42,.03); --line:rgba(15,23,42,.13);
@@ -492,17 +507,14 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
     <div class="stats" id="doc-stats"></div>
     <section class="panel">
       <div class="toolbar">
-        <h2>建制检查 · 按建制配置核对机库舰船</h2>
+        <h2>建制检查 · 按建制逐个核对机库舰船</h2>
         <div class="right">
           <span class="chip" id="doc-hangar-chip">机库：建制</span>
-          <button class="btn" id="btn-doc-add">+ 添加建制</button>
-          <button class="btn primary" id="btn-doc-save">保存并检查</button>
+          <button class="btn primary" id="btn-doc-add">+ 新建建制</button>
         </div>
       </div>
-      <div class="docgrid">
-        <div class="doclist" id="doc-list"></div>
-        <div class="docresults" id="doc-results"></div>
-      </div>
+      <div class="doctabs" id="doc-tabs"></div>
+      <div class="docbody" id="doc-body"></div>
     </section>
   </div>
 
@@ -1414,79 +1426,143 @@ let docSeenAt = 0;
 async function loadDoctrine() {
   if (DOC_LOADING) return;
   DOC_LOADING = true;
-  if (!DOC) $('doc-results').innerHTML = '<div class="empty">正在读取建制配置并核对机库，首次检查需要下载装备属性数据…</div>';
+  if (!DOC) $('doc-body').innerHTML = '<div class="docempty">正在读取建制配置并核对机库，首次检查需要下载装备属性数据…</div>';
   try {
     const r = await fetch('/api/doctrine');
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || '加载失败');
     DOC = j;
     docSeenAt = (STATUS && STATUS.last_fetch) || 0;
-    renderDocEditor();
     renderDocResults();
     renderTrack();
   } catch (e) {
     toast(e.message || '加载失败');
-    $('doc-results').innerHTML = `<div class="empty">${esc(e.message || '加载失败')}</div>`;
+    $('doc-body').innerHTML = `<div class="docempty">${esc(e.message || '加载失败')}</div>`;
   } finally {
     DOC_LOADING = false;
   }
 }
 
-function docBlockHtml(c) {
-  return `<div class="docblock" data-id="${esc(c.id || '')}" data-tid="${c.type_id || 0}">
-    <div class="dbhead">
-      <input class="minput dbship" placeholder="船体名称，如 Basilisk" value="${esc(c.ship_name || '')}">
-      <label>目标数量 <input class="minput dbcount" type="number" min="1" value="${c.count || 1}"></label>
-      <button class="dbdrop" title="删除此建制">×</button>
-    </div>
-    <textarea spellcheck="false" placeholder="[Basilisk, 名称]&#10;高槽装备…&#10;中槽装备…">${esc(c.text || '')}</textarea>
-  </div>`;
+let DOC_SEL = null;
+
+function docCfgById(id) {
+  return ((DOC && DOC.configs) || []).find((c) => c.id === id);
 }
 
-function bindDocBlock(b) {
-  b.querySelector('.dbdrop').onclick = () => b.remove();
-  const ta = b.querySelector('textarea');
-  const ship = b.querySelector('.dbship');
-  ta.addEventListener('input', () => {
-    if (ship.value.trim()) return;
-    const m = ta.value.match(/^\s*\[([^,\]]+)/);
-    if (m) ship.value = m[1].trim();
-  });
-}
-
-function renderDocEditor() {
+function renderDocTabs() {
   const cfgs = (DOC && DOC.configs) || [];
+  const res = (DOC && DOC.results) || [];
   $('doc-hangar-chip').textContent = '机库：' + ((DOC && DOC.hangar) || '建制');
+  if (!cfgs.length) DOC_SEL = null;
+  else if (!cfgs.some((c) => c.id === DOC_SEL)) DOC_SEL = cfgs[0].id;
+  $('doc-tabs').innerHTML = cfgs.map((c) => {
+    const r = res.find((x) => x.id === c.id);
+    const bad = r ? r.ships.some((s) => !s.ok) || r.missing_ships > 0 : false;
+    const n = r ? r.in_hangar : 0;
+    return `<button class="doctab ${c.id === DOC_SEL ? 'active' : ''}" data-id="${esc(c.id)}">
+      <span class="d ${bad ? 'bad' : 'ok'}"></span>${esc(c.name || c.ship_name)}
+      <span class="n">${n}/${r ? r.count : c.count || 1}</span>
+    </button>`;
+  }).join('');
+}
+
+function renderDocBody() {
+  const box = $('doc-body');
+  const cfgs = (DOC && DOC.configs) || [];
   if (!cfgs.length) {
-    $('doc-list').innerHTML = '<div class="empty">还没有建制配置，点「+ 添加建制」并粘贴 EFT 配置。</div>';
+    box.innerHTML = '<div class="docempty">还没有建制配置，点右上角「+ 新建建制」并粘贴 EFT 配置。</div>';
     return;
   }
-  $('doc-list').innerHTML = cfgs.map(docBlockHtml).join('');
-  [...document.querySelectorAll('.docblock')].forEach(bindDocBlock);
+  const c = docCfgById(DOC_SEL) || cfgs[0];
+  const r = ((DOC && DOC.results) || []).find((x) => x.id === c.id);
+  const ships = (r && r.ships) || [];
+  const rows = ships.map((s, i) => {
+    const hard = s.diffs.filter((d) => !(
+      (d.kind === 'missing' && /cap booster/i.test(d.name))
+      || (d.kind === 'extra' && (d.note || '').includes('FrigateEscapeBay'))
+    )).length;
+    const hints = [];
+    if (s.cap_booster) hints.push('缺电池');
+    if (s.escape_bay) hints.push('有保蛋船');
+    return `<tr class="${s.ok ? '' : 'bad'}" data-item="${s.item_id}" data-cid="${esc(c.id)}">
+      <td><span class="sname">${s.name ? esc(s.name) : '#' + (i + 1)}</span><span class="sid">${s.item_id}</span></td>
+      <td><span class="pill ${s.ok ? 'ok' : 'bad'}">${s.ok ? '装备一致' : (hard || s.diffs.length) + ' 处差异'}</span></td>
+      <td>${hints.length
+        ? hints.map((h) => `<span class="pill warn">${h}</span>`).join(' ')
+        : '<span style="color:var(--muted)">-</span>'}</td>
+      <td>${s.ok ? '<span style="color:var(--muted)">-</span>' : '<span class="drlink">查看差异 →</span>'}</td>
+    </tr>`;
+  }).join('');
+  box.innerHTML = `<div class="docbar">
+      <span class="t">${esc(c.name || c.ship_name)}</span>
+      <span class="sub">船体 ${esc(c.ship_name || '-')} · 目标 ${c.count || 1} · 机库 ${r ? r.in_hangar : 0}</span>
+      ${r && r.missing_ships > 0 ? `<span class="chip red">缺 ${r.missing_ships} 条船体</span>` : ''}
+      <span style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn" data-act="edit" data-id="${esc(c.id)}">编辑配置</button>
+        <button class="btn" data-act="del" data-id="${esc(c.id)}">删除</button>
+      </span>
+    </div>` + (ships.length
+    ? `<table class="doctable"><thead><tr><th>舰船</th><th>状态</th><th>提示</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<div class="docempty">机库里没有这种船体。</div>');
 }
 
-function addDocBlock(c) {
-  if ($('doc-list').querySelector('.empty')) $('doc-list').innerHTML = '';
-  const holder = document.createElement('div');
-  holder.innerHTML = docBlockHtml(c || {});
-  const b = holder.firstElementChild;
-  $('doc-list').appendChild(b);
-  bindDocBlock(b);
-  b.querySelector('.dbship').focus();
+function editDocModal(id) {
+  const c = docCfgById(id) || { id: '', name: '', ship_name: '', count: 1, text: '' };
+  $('modal').style.width = '620px';
+  $('modal').innerHTML = `
+    <h3>${id ? '编辑建制' : '新建建制'}</h3>
+    <p class="desc">粘贴 EFT 配置；首行 [船体, 名称] 会自动识别船体。保存后立即按当前机库重新核对。</p>
+    <div style="display:grid;grid-template-columns:1fr 130px;gap:12px">
+      <div class="field"><label>建制名称（可选）</label><input id="dx-name" value="${esc(c.name || '')}" placeholder="默认用船体名"></div>
+      <div class="field"><label>目标数量</label><input id="dx-count" type="number" min="1" value="${c.count || 1}"></div>
+    </div>
+    <div class="field"><label>船体名称</label><input id="dx-ship" value="${esc(c.ship_name || '')}" placeholder="如 Basilisk"></div>
+    <div class="field"><label>配置文本</label><textarea id="dx-text" spellcheck="false" placeholder="[Basilisk, 名称]&#10;高槽…">${esc(c.text || '')}</textarea></div>
+    <div class="foot" style="justify-content:space-between">
+      <span>${id ? '<button class="btn" id="dx-del" style="color:var(--down)">删除此建制</button>' : ''}</span>
+      <span style="display:flex;gap:9px">
+        <button class="btn" onclick="closeModal()">取消</button>
+        <button class="btn primary" id="dx-save">保存并检查</button>
+      </span>
+    </div>`;
+  $('mask').classList.add('show');
+  const ta = $('dx-text');
+  ta.addEventListener('input', () => {
+    const s = $('dx-ship');
+    if (s.value.trim()) return;
+    const m = ta.value.match(/^\s*\[([^,\]]+)/);
+    if (m) s.value = m[1].trim();
+  });
+  if (id) {
+    $('dx-del').onclick = () => {
+      if (!confirm('删除建制「' + (c.name || c.ship_name) + '」？')) return;
+      closeModal();
+      saveDoctrine(((DOC && DOC.configs) || []).filter((x) => x.id !== id));
+    };
+  }
+  $('dx-save').onclick = () => {
+    const text = ta.value;
+    const ship = $('dx-ship').value.trim()
+      || ((text.match(/^\s*\[([^,\]]+)/) || [])[1] || '').trim();
+    if (!ship && !text.trim()) { toast('请填写船体名称或粘贴配置'); return; }
+    const item = {
+      id: id || '',
+      name: $('dx-name').value.trim(),
+      ship_name: ship,
+      count: Math.max(1, parseInt($('dx-count').value, 10) || 1),
+      text,
+    };
+    const list = ((DOC && DOC.configs) || []).map((x) => ({
+      id: x.id, name: x.name, ship_name: x.ship_name, type_id: x.type_id, count: x.count, text: x.text,
+    }));
+    const idx = list.findIndex((x) => x.id === item.id);
+    if (idx >= 0) list[idx] = item; else list.push(item);
+    closeModal();
+    saveDoctrine(list);
+  };
 }
 
-async function saveDoctrine() {
-  const configs = [...document.querySelectorAll('.docblock')]
-    .map((b) => ({
-      id: b.dataset.id || '',
-      ship_name: b.querySelector('.dbship').value.trim(),
-      count: Math.max(1, parseInt(b.querySelector('.dbcount').value, 10) || 1),
-      text: b.querySelector('textarea').value,
-    }))
-    .filter((c) => c.ship_name || c.text.trim());
-  const btn = $('btn-doc-save');
-  btn.disabled = true;
-  btn.textContent = '检查中…';
+async function saveDoctrine(configs) {
   try {
     const r = await fetch('/api/doctrine', {
       method: 'POST',
@@ -1496,15 +1572,12 @@ async function saveDoctrine() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || '保存失败');
     DOC = j;
-    renderDocEditor();
+    if (!docCfgById(DOC_SEL)) DOC_SEL = null;
     renderDocResults();
     renderTrack();
     toast('建制配置已保存并重新核对');
   } catch (e) {
     toast(e.message || '保存失败');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '保存并检查';
   }
 }
 
@@ -1518,30 +1591,8 @@ function renderDocResults() {
     <div class="stat"><div class="k">机库舰船</div><div class="v">${total}<small>条</small></div></div>
     <div class="stat"><div class="k">装备一致</div><div class="v" style="color:var(--up)">${ok}<small>条</small></div></div>
     <div class="stat"><div class="k">需要处理</div><div class="v" style="color:${total - ok ? 'var(--down)' : 'var(--muted)'}">${total - ok}<small>条</small></div></div>`;
-
-  if (!res.length) {
-    $('doc-results').innerHTML = '<div class="empty">添加建制配置并保存后，这里会列出机库里每条船的核对结果。</div>';
-    return;
-  }
-  $('doc-results').innerHTML = res.map((c) => {
-    const anyBad = c.ships.some((s) => !s.ok);
-    const ships = c.ships.map((s, i) => `<div class="docship ${s.ok ? '' : 'bad'}" data-cid="${esc(c.id)}" data-item="${s.item_id}">
-        <span class="dot ${s.ok ? 'ok' : 'bad'}"></span>
-        <span class="shipname">#${i + 1}<span class="shipid">${s.item_id}</span></span>
-        <span class="pill ${s.ok ? 'ok' : 'bad'}">${s.ok ? '装备一致' : s.diffs.length + ' 处差异'}</span>
-        ${s.ok ? '' : '<span class="drlink">查看差异</span>'}
-      </div>`).join('');
-    const missing = c.missing_ships > 0 ? `<span class="chip red">缺 ${c.missing_ships} 条船体</span>` : '';
-    return `<div class="docresult">
-      <div class="drhead">
-        <span class="dot ${anyBad ? 'bad' : 'ok'}"></span>
-        <span class="name">${esc(c.name || c.ship_name)}</span>
-        <span class="drstat">目标 ${c.count} · 机库 ${c.in_hangar}</span>
-        ${missing}
-      </div>
-      ${ships || '<div class="docship"><span class="drstat">机库里没有这种船</span></div>'}
-    </div>`;
-  }).join('');
+  renderDocTabs();
+  renderDocBody();
 }
 
 function openDocDiff(cid, itemId) {
@@ -1558,7 +1609,7 @@ function openDocDiff(cid, itemId) {
     </tr>`).join('');
   $('modal').style.width = '680px';
   $('modal').innerHTML = `
-    <h3>${esc(c.ship_name)} · 船体 #${itemId}</h3>
+    <h3>${esc(s.name || c.ship_name)} <span style="color:var(--muted);font-size:12.5px;font-weight:400">${esc(c.ship_name)} #${itemId}</span></h3>
     <div style="color:var(--muted);font-size:12.5px;margin:6px 0 12px">对照建制「${esc(c.name)}」，共 ${s.diffs.length} 处差异</div>
     <table class="difftable">
       <thead><tr><th>类型</th><th>装备</th><th>数量</th><th>说明</th></tr></thead>
@@ -1636,10 +1687,24 @@ function renderTrack() {
   box.innerHTML = svg;
 }
 
-$('btn-doc-add').onclick = () => addDocBlock({});
-$('btn-doc-save').onclick = saveDoctrine;
-$('doc-results').onclick = (e) => {
-  const row = e.target.closest('.docship.bad');
+$('btn-doc-add').onclick = () => editDocModal(null);
+$('doc-tabs').onclick = (e) => {
+  const b = e.target.closest('.doctab');
+  if (!b) return;
+  DOC_SEL = b.dataset.id;
+  renderDocTabs();
+  renderDocBody();
+};
+$('doc-body').onclick = (e) => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    if (act.dataset.act === 'edit') editDocModal(act.dataset.id);
+    else if (act.dataset.act === 'del' && confirm('删除该建制？')) {
+      saveDoctrine(((DOC && DOC.configs) || []).filter((x) => x.id !== act.dataset.id));
+    }
+    return;
+  }
+  const row = e.target.closest('tr.bad');
   if (!row) return;
   openDocDiff(row.dataset.cid, Number(row.dataset.item));
 };

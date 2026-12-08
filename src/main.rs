@@ -840,7 +840,7 @@ fn do_refresh(state: State) {
 }
 
 fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
-    let (snap, mut names, mut cfg_list, agent, dir, flag, label) = {
+    let (snap, mut names, mut cfg_list, agent, dir, flag, label, tokens, cfg) = {
         let a = state.lock().unwrap();
         let snap = a
             .snap
@@ -855,6 +855,8 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
             a.store.dir.clone(),
             flag,
             label,
+            a.tokens.clone(),
+            a.cfg.clone(),
         )
     };
 
@@ -915,7 +917,50 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
     }
 
     let attrs = sde::load_attributes(&dir, &agent, &needed);
-    let checks = doctrine::DoctrineStore::evaluate(&cfg_list, &snap, &flag, &names, &ids, &attrs);
+
+    // 舰船自定义名称（ESI assets/names）：本地永久缓存，缺的才请求
+    let mut item_names: HashMap<i64, String> = {
+        let a = state.lock().unwrap();
+        a.store.load("ship_names.json")
+    };
+    let missing_names: Vec<i64> = ship_ids
+        .iter()
+        .cloned()
+        .filter(|id| !item_names.contains_key(id))
+        .collect();
+    if !missing_names.is_empty() {
+        let mut tokens = tokens;
+        if let Some(tk) = tokens.as_mut() {
+            if tk.expires_at <= now() + 60 && !tk.refresh_token.is_empty() {
+                if let Ok(fresh) = esi::refresh_token(
+                    &agent,
+                    &cfg.client_id,
+                    &cfg.client_secret,
+                    &tk.refresh_token,
+                ) {
+                    *tk = fresh;
+                    let mut a = state.lock().unwrap();
+                    a.store.save("tokens.json", tk);
+                    a.tokens = Some(tk.clone());
+                }
+            }
+        }
+        if let Some(tk) = tokens.as_ref().map(|t| t.access_token.clone()).filter(|t| !t.is_empty()) {
+            if snap.corp_id > 0 {
+                if let Ok(got) = esi::fetch_asset_names(&agent, snap.corp_id, &tk, &missing_names) {
+                    if !got.is_empty() {
+                        item_names.extend(got);
+                        let a = state.lock().unwrap();
+                        a.store.save("ship_names.json", &item_names);
+                    }
+                }
+            }
+        }
+    }
+
+    let checks = doctrine::DoctrineStore::evaluate(
+        &cfg_list, &snap, &flag, &names, &ids, &attrs, &item_names,
+    );
 
     let history = {
         let mut a = state.lock().unwrap();

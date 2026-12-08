@@ -420,6 +420,40 @@ fn names_once(
     Ok(out)
 }
 
+/// 军团资产里舰船/容器的自定义名称（需要 esi-assets.read_corporation_assets.v1）
+pub fn fetch_asset_names(
+    agent: &ureq::Agent,
+    corp_id: i64,
+    token: &str,
+    ids: &[i64],
+) -> Result<HashMap<i64, String>, String> {
+    let mut out = HashMap::new();
+    for chunk in ids.chunks(1000) {
+        let body = serde_json::to_string(chunk).map_err(|e| e.to_string())?;
+        let r = request(
+            agent,
+            "POST",
+            &format!("{ESI}/corporations/{corp_id}/assets/names/?{DATASOURCE}"),
+            Some(token),
+            Some(("application/json", body)),
+        )?;
+        if r.status != 200 {
+            continue;
+        }
+        if let Ok(v) = serde_json::from_str::<Vec<serde_json::Value>>(&r.body) {
+            for item in v {
+                if let (Some(id), Some(name)) = (
+                    item.get("item_id").and_then(|x| x.as_i64()),
+                    item.get("name").and_then(|x| x.as_str()),
+                ) {
+                    out.insert(id, name.to_string());
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// 公共名称解析（空间站、星系、物品类型），单次最多 1000 个
 pub fn resolve_public_names(
     agent: &ureq::Agent,

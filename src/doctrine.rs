@@ -52,7 +52,14 @@ pub struct Diff {
 #[derive(Serialize)]
 pub struct ShipCheck {
     pub item_id: i64,
+    /// 舰船自定义名称（ESI assets/names），拿不到时为空
+    pub name: String,
+    /// 只缺电容电池或只多了保蛋船时不算差异，仅提示
     pub ok: bool,
+    /// 缺少电容电池（Cap Booster）
+    pub cap_booster: bool,
+    /// 舰船机库（FrigateEscapeBay）中存在差异
+    pub escape_bay: bool,
     pub diffs: Vec<Diff>,
 }
 
@@ -157,6 +164,7 @@ impl DoctrineStore {
         names: &HashMap<i64, String>,
         ids: &HashMap<String, i64>,
         attrs: &HashMap<i64, HashMap<i64, f64>>,
+        item_names: &HashMap<i64, String>,
     ) -> Vec<FitCheck> {
         // 建立父子关系，便于取船上的装备
         let mut children: HashMap<i64, Vec<&crate::store::AssetItem>> = HashMap::new();
@@ -289,9 +297,25 @@ impl DoctrineStore {
                     }
                 }
 
+                // 只缺电容电池、或只多了保蛋船，都不算差异，仅作黄色提示
+                let tolerated = |d: &Diff| {
+                    (d.kind == "missing" && d.name.to_ascii_lowercase().contains("cap booster"))
+                        || (d.kind == "extra" && d.note.contains("FrigateEscapeBay"))
+                };
+                let cap_booster = diffs
+                    .iter()
+                    .any(|d| d.kind == "missing" && d.name.to_ascii_lowercase().contains("cap booster"));
+                let escape_bay = diffs
+                    .iter()
+                    .any(|d| d.kind == "extra" && d.note.contains("FrigateEscapeBay"));
+                let ok = diffs.iter().all(tolerated);
+
                 ship_checks.push(ShipCheck {
                     item_id: ship.item_id,
-                    ok: diffs.is_empty(),
+                    name: item_names.get(&ship.item_id).cloned().unwrap_or_default(),
+                    ok,
+                    cap_booster,
+                    escape_bay,
                     diffs,
                 });
             }

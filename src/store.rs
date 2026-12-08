@@ -187,6 +187,13 @@ pub struct Store {
     pub dir: PathBuf,
 }
 
+/// 随代码一起提交的默认配置：新机器首次启动时直接落地，免去重新配置建制
+const SEEDS: [(&str, &str); 3] = [
+    ("config.json", include_str!("../data/config.json")),
+    ("doctrine.json", include_str!("../data/doctrine.json")),
+    ("tax_people.json", include_str!("../data/tax_people.json")),
+];
+
 impl Store {
     pub fn new() -> Store {
         let dir = if let Ok(custom) = std::env::var("ECAS_DATA_DIR") {
@@ -198,6 +205,12 @@ impl Store {
             base.join("EveCorpAssets")
         };
         let _ = fs::create_dir_all(&dir);
+        for (name, content) in SEEDS {
+            let path = dir.join(name);
+            if !path.exists() {
+                let _ = fs::write(path, content);
+            }
+        }
         Store { dir }
     }
 
