@@ -328,13 +328,19 @@ impl Store {
         let Ok(text) = serde_json::to_string(value) else {
             return;
         };
-        if let Ok(db) = self.db.lock() {
-            let _ = db.execute(
-                "INSERT INTO kv(key,value) VALUES(?1,?2)
-                 ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                rusqlite::params![name, text],
-            );
+        let Ok(db) = self.db.lock() else { return };
+        // 内容没变化就不落盘，避免无意义的数据库改动
+        let old: Option<String> = db
+            .query_row("SELECT value FROM kv WHERE key=?1", [name], |r| r.get(0))
+            .ok();
+        if old.as_deref() == Some(text.as_str()) {
+            return;
         }
+        let _ = db.execute(
+            "INSERT INTO kv(key,value) VALUES(?1,?2)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            rusqlite::params![name, text],
+        );
     }
 
     pub fn log(&self, msg: &str) {
