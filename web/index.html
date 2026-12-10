@@ -269,9 +269,10 @@
   .doctabs{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 0;border-bottom:1px solid var(--line);}
   .doctab{appearance:none;border:1px solid var(--line);border-bottom:0;background:rgba(255,255,255,.02);color:var(--muted);
     font-family:inherit;font-size:13px;padding:8px 14px;border-radius:9px 9px 0 0;display:flex;align-items:center;gap:7px;
-    white-space:nowrap;cursor:pointer;transition:.15s;}
+    white-space:nowrap;cursor:grab;user-select:none;transition:.15s;}
   .doctab:hover{color:var(--text);}
   .doctab.active{background:rgba(56,189,248,.10);color:#cfeeff;border-color:rgba(56,189,248,.38);}
+  .doctab.dragging{opacity:.4;border-color:rgba(56,189,248,.6);}
   .doctab .n{font-size:11px;color:var(--muted);}
   .doctab .d{width:7px;height:7px;border-radius:50%;flex:0 0 auto;}
   .doctab .d.ok{background:var(--up);}
@@ -1459,7 +1460,7 @@ function renderDocTabs() {
     const r = res.find((x) => x.id === c.id);
     const bad = r ? r.ships.some((s) => !s.ok) || r.missing_ships > 0 : false;
     const n = r ? r.in_hangar : 0;
-    return `<button class="doctab ${c.id === DOC_SEL ? 'active' : ''}" data-id="${esc(c.id)}">
+    return `<button class="doctab ${c.id === DOC_SEL ? 'active' : ''}" data-id="${esc(c.id)}" draggable="true" title="拖拽可调整顺序">
       <span class="d ${bad ? 'bad' : 'ok'}"></span>${esc(c.name || c.ship_name)}
       <span class="n">${n}/${r ? r.count : c.count || 1}</span>
     </button>`;
@@ -1695,6 +1696,45 @@ $('doc-tabs').onclick = (e) => {
   renderDocTabs();
   renderDocBody();
 };
+
+// 拖拽调整建制标签顺序，松手后按新顺序保存
+let docDragEl = null;
+$('doc-tabs').addEventListener('dragstart', (e) => {
+  const b = e.target.closest('.doctab');
+  if (!b) return;
+  docDragEl = b;
+  b.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', b.dataset.id); } catch (err) {}
+});
+$('doc-tabs').addEventListener('dragover', (e) => {
+  if (!docDragEl) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const over = e.target.closest('.doctab');
+  if (!over || over === docDragEl) return;
+  const r = over.getBoundingClientRect();
+  const after = e.clientX > r.left + r.width / 2;
+  over.parentNode.insertBefore(docDragEl, after ? over.nextSibling : over);
+});
+$('doc-tabs').addEventListener('drop', (e) => {
+  if (docDragEl) e.preventDefault();
+});
+$('doc-tabs').addEventListener('dragend', () => {
+  if (!docDragEl) return;
+  docDragEl.classList.remove('dragging');
+  docDragEl = null;
+  const order = [...$('doc-tabs').querySelectorAll('.doctab')].map((b) => b.dataset.id);
+  const cfgs = (DOC && DOC.configs) || [];
+  if (order.join('|') === cfgs.map((c) => c.id).join('|')) return;
+  const map = new Map(cfgs.map((c) => [c.id, c]));
+  DOC.configs = order.map((id) => map.get(id)).filter(Boolean);
+  renderDocTabs();
+  renderDocBody();
+  saveDoctrine(DOC.configs.map((c) => ({
+    id: c.id, name: c.name, ship_name: c.ship_name, type_id: c.type_id, count: c.count, text: c.text,
+  })));
+});
 $('doc-body').onclick = (e) => {
   const act = e.target.closest('[data-act]');
   if (act) {

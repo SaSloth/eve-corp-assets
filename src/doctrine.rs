@@ -86,6 +86,28 @@ pub fn doctrine_hangar(names: &[String]) -> (String, String) {
     ("CorpSAG4".to_string(), label)
 }
 
+/// 旗舰机库：优先取名称里含「旗舰」的分区，否则回退到 6 号机库
+pub fn capital_hangar(names: &[String]) -> (String, String) {
+    for (i, n) in names.iter().enumerate().take(7) {
+        if n.contains("旗舰") {
+            return (format!("CorpSAG{}", i + 1), n.clone());
+        }
+    }
+    let label = names.get(5).cloned().unwrap_or_else(|| "旗舰".into());
+    ("CorpSAG6".to_string(), label)
+}
+
+/// 建制检查同时覆盖建制机库与旗舰机库
+pub fn doctrine_hangars(names: &[String]) -> (Vec<String>, String) {
+    let (f1, l1) = doctrine_hangar(names);
+    let (f2, l2) = capital_hangar(names);
+    if f1 == f2 {
+        (vec![f1], l1)
+    } else {
+        (vec![f1, f2], format!("{l1} + {l2}"))
+    }
+}
+
 /// 取出配置里的装备行：首行若是 `[船体, 名称]` 则忽略
 pub fn parse_body(text: &str) -> Vec<FitLine> {
     let mut body = String::new();
@@ -121,8 +143,8 @@ pub fn hull_from_text(text: &str) -> Option<String> {
 }
 
 impl DoctrineStore {
-    /// 记录一次刷新时各建制船体在机库中的数量
-    pub fn push_history(&mut self, snap: &Snapshot, flag: &str, at: i64) {
+    /// 记录一次刷新时各建制船体在机库（建制 + 旗舰）中的数量
+    pub fn push_history(&mut self, snap: &Snapshot, flags: &[String], at: i64) {
         let mut tracked: Vec<i64> = self
             .configs
             .iter()
@@ -139,7 +161,7 @@ impl DoctrineStore {
             let n = snap
                 .assets
                 .iter()
-                .filter(|a| a.location_flag == flag && a.type_id == id)
+                .filter(|a| flags.iter().any(|f| a.location_flag == *f) && a.type_id == id)
                 .count() as i64;
             counts.insert(id.to_string(), n);
         }
@@ -160,7 +182,7 @@ impl DoctrineStore {
     pub fn evaluate(
         configs: &[FitConfig],
         snap: &Snapshot,
-        flag: &str,
+        flags: &[String],
         names: &HashMap<i64, String>,
         ids: &HashMap<String, i64>,
         attrs: &HashMap<i64, HashMap<i64, f64>>,
@@ -203,7 +225,7 @@ impl DoctrineStore {
             let ships: Vec<&crate::store::AssetItem> = snap
                 .assets
                 .iter()
-                .filter(|a| a.location_flag == flag && a.type_id == cfg.type_id)
+                .filter(|a| flags.iter().any(|f| a.location_flag == *f) && a.type_id == cfg.type_id)
                 .collect();
 
             let mut ship_checks = Vec::new();

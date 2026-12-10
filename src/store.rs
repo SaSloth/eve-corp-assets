@@ -1,7 +1,9 @@
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Config {
@@ -183,35 +185,127 @@ pub struct ShipCache {
     pub ships: Vec<i64>,
 }
 
+/// 所有配置、授权与缓存数据都放在这一个 SQLite 文件里，随代码一起提交。
 pub struct Store {
+    /// SDE 原始属性等大文件的存放目录（不进数据库）
     pub dir: PathBuf,
+    db: Mutex<Connection>,
 }
 
-/// 随代码一起提交的默认配置：新机器首次启动时直接落地，免去重新配置建制
-const SEEDS: [(&str, &str); 3] = [
-    ("config.json", include_str!("../data/config.json")),
-    ("doctrine.json", include_str!("../data/doctrine.json")),
-    ("tax_people.json", include_str!("../data/tax_people.json")),
+/// 需要迁移进数据库的旧版 JSON 文件
+const LEGACY_KEYS: [&str; 10] = [
+    "config.json",
+    "tokens.json",
+    "doctrine.json",
+    "tax_people.json",
+    "snapshot.json",
+    "prices.json",
+    "names.json",
+    "ship_cache.json",
+    "ship_names.json",
+    "tax_journal.json",
 ];
+
+/// 数据目录：默认 %APPDATA%\EveCorpAssets，可用 ECAS_DATA_DIR 覆盖
+fn data_dir() -> PathBuf {
+    if let Ok(custom) = std::env::var("ECAS_DATA_DIR") {
+        return PathBuf::from(custom);
+    }
+    std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("EveCorpAssets")
+}
+
+/// 从可执行文件位置向上找仓库里的 data 目录，便于直接读写被 git 跟踪的 ecas.db
+fn repo_data_dir() -> Option<PathBuf> {
+    let mut starts: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(p) = exe.parent() {
+            starts.push(p.to_path_buf());
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
+    }
+    for start in starts {
+        for anc in start.ancestors().take(5) {
+            let d = anc.join("data");
+            if d.join("ecas.db").exists() || d.join("doctrine.json").exists() {
+                return Some(d);
+            }
+        }
+    }
+    None
+}
 
 impl Store {
     pub fn new() -> Store {
-        let dir = if let Ok(custom) = std::env::var("ECAS_DATA_DIR") {
-            PathBuf::from(custom)
-        } else {
-            let base = std::env::var("APPDATA")
-                .map(PathBuf::from)
-                .unwrap_or_else(|_| PathBuf::from("."));
-            base.join("EveCorpAssets")
-        };
+        let dir = data_dir();
         let _ = fs::create_dir_all(&dir);
-        for (name, content) in SEEDS {
-            let path = dir.join(name);
-            if !path.exists() {
-                let _ = fs::write(path, content);
+        let db_path = if let Ok(p) = std::env::var("ECAS_DB_PATH") {
+            PathBuf::from(p)
+        } else if std::env::var("ECAS_DATA_DIR").is_ok() {
+            // 测试/便携模式：数据库跟着数据目录走
+            dir.join("ecas.db")
+        } else if let Some(repo) = repo_data_dir() {
+            repo.join("ecas.db")
+        } else {
+            dir.join("ecas.db")
+        };
+        if let Some(parent) = db_path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let conn = Connection::open(&db_path)
+            .unwrap_or_else(|e| panic!("打开数据库 {} 失败: {e}", db_path.display()));
+        let _ = conn.execute_batch(
+            "PRAGMA journal_mode=DELETE;
+             CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+        );
+        let store = Store {
+            dir: dir.clone(),
+            db: Mutex::new(conn),
+        };
+        let mut sources = vec![dir];
+        if let Some(parent) = db_path.parent() {
+            let p = parent.to_path_buf();
+            if !sources.contains(&p) {
+                sources.push(p);
             }
         }
-        Store { dir }
+        store.migrate(&sources);
+        store
+    }
+
+    /// 首次建库时把旧版 JSON 数据导入（第二个目录只补充缺失的键）
+    fn migrate(&self, extra: &[PathBuf]) {
+        let mut db = match self.db.lock() {
+            Ok(d) => d,
+            Err(_) => return,
+        };
+        let empty = db
+            .query_row("SELECT COUNT(*) FROM kv", [], |r| r.get::<_, i64>(0))
+            .unwrap_or(0)
+            == 0;
+        if !empty {
+            return;
+        }
+        let Ok(tx) = db.transaction() else { return };
+        for src in extra {
+            for key in LEGACY_KEYS {
+                let Ok(text) = fs::read_to_string(src.join(key)) else {
+                    continue;
+                };
+                if serde_json::from_str::<serde_json::Value>(&text).is_err() {
+                    continue;
+                }
+                let _ = tx.execute(
+                    "INSERT OR IGNORE INTO kv(key,value) VALUES(?1,?2)",
+                    rusqlite::params![key, text],
+                );
+            }
+        }
+        let _ = tx.commit();
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -219,20 +313,27 @@ impl Store {
     }
 
     pub fn load<T: for<'de> Deserialize<'de> + Default>(&self, name: &str) -> T {
-        fs::read_to_string(self.path(name))
-            .ok()
+        self.raw(name)
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default()
     }
 
-    pub fn save<T: Serialize>(&self, name: &str, value: &T) {
-        let tmp = self.path(&format!("{name}.tmp"));
-        if serde_json::to_string(value)
+    fn raw(&self, name: &str) -> Option<String> {
+        let db = self.db.lock().ok()?;
+        db.query_row("SELECT value FROM kv WHERE key=?1", [name], |r| r.get(0))
             .ok()
-            .and_then(|s| fs::write(&tmp, s).ok())
-            .is_some()
-        {
-            let _ = fs::rename(tmp, self.path(name));
+    }
+
+    pub fn save<T: Serialize>(&self, name: &str, value: &T) {
+        let Ok(text) = serde_json::to_string(value) else {
+            return;
+        };
+        if let Ok(db) = self.db.lock() {
+            let _ = db.execute(
+                "INSERT INTO kv(key,value) VALUES(?1,?2)
+                 ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                rusqlite::params![name, text],
+            );
         }
     }
 

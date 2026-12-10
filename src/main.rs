@@ -840,20 +840,20 @@ fn do_refresh(state: State) {
 }
 
 fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
-    let (snap, mut names, mut cfg_list, agent, dir, flag, label, tokens, cfg) = {
+    let (snap, mut names, mut cfg_list, agent, dir, flags, label, tokens, cfg) = {
         let a = state.lock().unwrap();
         let snap = a
             .snap
             .clone()
             .ok_or_else(|| "还没有资产数据，请先完成授权并刷新".to_string())?;
-        let (flag, label) = doctrine::doctrine_hangar(&a.cfg.hangar_names);
+        let (flags, label) = doctrine::doctrine_hangars(&a.cfg.hangar_names);
         (
             snap,
             a.names.clone(),
             a.doctrine.configs.clone(),
             a.agent.clone(),
             a.store.dir.clone(),
-            flag,
+            flags,
             label,
             a.tokens.clone(),
             a.cfg.clone(),
@@ -899,7 +899,7 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
     let ship_ids: HashSet<i64> = snap
         .assets
         .iter()
-        .filter(|a| a.location_flag == flag && hull_ids.contains(&a.type_id))
+        .filter(|a| flags.iter().any(|f| a.location_flag == *f) && hull_ids.contains(&a.type_id))
         .map(|a| a.item_id)
         .collect();
     let mut needed: HashSet<i64> = HashSet::new();
@@ -959,13 +959,13 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
     }
 
     let checks = doctrine::DoctrineStore::evaluate(
-        &cfg_list, &snap, &flag, &names, &ids, &attrs, &item_names,
+        &cfg_list, &snap, &flags, &names, &ids, &attrs, &item_names,
     );
 
     let history = {
         let mut a = state.lock().unwrap();
         a.doctrine.configs = cfg_list.clone();
-        a.doctrine.push_history(&snap, &flag, snap.fetched_at);
+        a.doctrine.push_history(&snap, &flags, snap.fetched_at);
         a.store.save("doctrine.json", &a.doctrine);
         a.doctrine.history.clone()
     };
@@ -1132,8 +1132,8 @@ fn refresh_inner(state: &State) -> Result<(), String> {
         a.store.save("prices.json", &book);
         a.store.save("names.json", &names);
         a.store.save("ship_cache.json", &a.ship_cache);
-        let (flag, _) = doctrine::doctrine_hangar(&a.cfg.hangar_names);
-        a.doctrine.push_history(&snap, &flag, ts);
+        let (flags, _) = doctrine::doctrine_hangars(&a.cfg.hangar_names);
+        a.doctrine.push_history(&snap, &flags, ts);
         a.store.save("doctrine.json", &a.doctrine);
         a.store.log(&format!(
             "刷新完成: {} 件物品, {} 个位置, {} 个舰船类型, {} 个钱包部门",
