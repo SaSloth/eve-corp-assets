@@ -2,7 +2,7 @@ use crate::fitting::{self, FitLine};
 use crate::sde::attrs_equal;
 use crate::store::Snapshot;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 fn one() -> i64 {
     1
@@ -49,17 +49,35 @@ pub struct Diff {
     pub note: String,
 }
 
+/// 燃料 / 电池 / 弹药的数量条：qty 为实际数量，target 为建制要求数量
+#[derive(Serialize, Clone)]
+pub struct ItemBar {
+    pub name: String,
+    pub qty: i64,
+    pub target: i64,
+}
+
+/// 目前只追踪这两种旗舰燃料（Helium Isotopes / Strontium Clathrates）
+const FUEL_TYPES: [(i64, &str); 2] = [
+    (16274, "Helium Isotopes"),
+    (16275, "Strontium Clathrates"),
+];
+
 #[derive(Serialize)]
 pub struct ShipCheck {
     pub item_id: i64,
     /// 舰船自定义名称（ESI assets/names），拿不到时为空
     pub name: String,
-    /// 只缺电容电池或只多了保蛋船时不算差异，仅提示
+    /// 装备本身是否一致（燃料 / 电池 / 弹药 / 逃生仓单独展示，不计入差异）
     pub ok: bool,
-    /// 缺少电容电池（Cap Booster）
-    pub cap_booster: bool,
-    /// 舰船机库（FrigateEscapeBay）中存在差异
-    pub escape_bay: bool,
+    /// 旗舰燃料库存
+    pub fuel: Vec<ItemBar>,
+    /// 电容电池（Cap Booster）数量
+    pub battery: Vec<ItemBar>,
+    /// 弹药（Charge 类）
+    pub ammo: Vec<ItemBar>,
+    /// 逃生仓（FrigateEscapeBay）里的船
+    pub escape: Vec<String>,
     pub diffs: Vec<Diff>,
 }
 
@@ -186,6 +204,7 @@ impl DoctrineStore {
         names: &HashMap<i64, String>,
         ids: &HashMap<String, i64>,
         attrs: &HashMap<i64, HashMap<i64, f64>>,
+        ammo_ids: &HashSet<i64>,
         item_names: &HashMap<i64, String>,
     ) -> Vec<FitCheck> {
         // 建立父子关系，便于取船上的装备
@@ -232,8 +251,19 @@ impl DoctrineStore {
             for ship in &ships {
                 let mut actual: HashMap<i64, i64> = HashMap::new();
                 let mut slots: HashMap<i64, Vec<String>> = HashMap::new();
+                let mut escape_count: BTreeMap<String, i64> = BTreeMap::new();
+                let mut exempt: HashSet<i64> = HashSet::new();
                 if let Some(kids) = children.get(&ship.item_id) {
                     for k in kids {
+                        if k.location_flag == "FrigateEscapeBay" {
+                            let nm = item_names
+                                .get(&k.item_id)
+                                .cloned()
+                                .unwrap_or_else(|| hull_name(k.type_id));
+                            *escape_count.entry(nm).or_insert(0) += 1;
+                            exempt.insert(k.type_id);
+                            continue;
+                        }
                         *actual.entry(k.type_id).or_insert(0) += k.quantity.max(1);
                         slots
                             .entry(k.type_id)
@@ -241,9 +271,48 @@ impl DoctrineStore {
                             .push(k.location_flag.clone());
                     }
                 }
+                let escape: Vec<String> = escape_count
+                    .into_iter()
+                    .map(|(n, c)| if c > 1 { format!("{n} ×{c}") } else { n })
+                    .collect();
+
+                // 燃料 / 电池 / 弹药都单独做成进度条，不参与装备差异判定
+                let mut fuel: Vec<ItemBar> = Vec::new();
+                let mut battery: Vec<ItemBar> = Vec::new();
+                let mut ammo: Vec<ItemBar> = Vec::new();
+                let mut all_ids: Vec<i64> = actual.keys().chain(expected.keys()).copied().collect();
+                all_ids.sort_unstable();
+                all_ids.dedup();
+                for tid in all_ids {
+                    let qty = actual.get(&tid).copied().unwrap_or(0);
+                    let target = expected.get(&tid).copied().unwrap_or(0);
+                    if qty == 0 && target == 0 {
+                        continue;
+                    }
+                    let name = hull_name(tid);
+                    let bar = ItemBar {
+                        name: name.clone(),
+                        qty,
+                        target,
+                    };
+                    if FUEL_TYPES.iter().any(|(f, _)| *f == tid) {
+                        fuel.push(bar);
+                        exempt.insert(tid);
+                    } else if name.to_ascii_lowercase().contains("cap booster") {
+                        battery.push(bar);
+                        exempt.insert(tid);
+                    } else if ammo_ids.contains(&tid) {
+                        ammo.push(bar);
+                        exempt.insert(tid);
+                    }
+                }
 
                 let mut exp_left = expected.clone();
                 let mut act_left = actual.clone();
+                for tid in &exempt {
+                    exp_left.remove(tid);
+                    act_left.remove(tid);
+                }
                 for (tid, q) in exp_left.iter_mut() {
                     if let Some(a) = act_left.get_mut(tid) {
                         let m = (*q).min(*a);
@@ -319,30 +388,29 @@ impl DoctrineStore {
                     }
                 }
 
-                // 只缺电容电池、或只多了保蛋船，都不算差异，仅作黄色提示
-                let tolerated = |d: &Diff| {
-                    (d.kind == "missing" && d.name.to_ascii_lowercase().contains("cap booster"))
-                        || (d.kind == "extra" && d.note.contains("FrigateEscapeBay"))
-                };
-                let cap_booster = diffs
-                    .iter()
-                    .any(|d| d.kind == "missing" && d.name.to_ascii_lowercase().contains("cap booster"));
-                let escape_bay = diffs
-                    .iter()
-                    .any(|d| d.kind == "extra" && d.note.contains("FrigateEscapeBay"));
-                let ok = diffs.iter().all(tolerated);
+                // 只有等效替换时视为装备一致，不提示
+                if !diffs.is_empty() && diffs.iter().all(|d| d.kind == "equivalent") {
+                    diffs.clear();
+                }
+                let ok = diffs.is_empty();
 
                 ship_checks.push(ShipCheck {
                     item_id: ship.item_id,
-                    name: item_names.get(&ship.item_id).cloned().unwrap_or_default(),
+                    name: {
+                        let n = item_names.get(&ship.item_id).cloned().unwrap_or_default();
+                        if n.is_empty() { cfg.ship_name.clone() } else { n }
+                    },
                     ok,
-                    cap_booster,
-                    escape_bay,
+                    fuel,
+                    battery,
+                    ammo,
+                    escape,
                     diffs,
                 });
             }
 
-            ship_checks.sort_by_key(|s| s.item_id);
+            // 按舰船名字排序（数字按自然顺序）
+            ship_checks.sort_by(|a, b| natural_cmp(&a.name, &b.name));
             let in_hangar = ship_checks.len() as i64;
             out.push(FitCheck {
                 id: cfg.id.clone(),
@@ -361,4 +429,34 @@ impl DoctrineStore {
         }
         out
     }
+}
+
+/// 名字自然排序：数字按数值比较，"XX 2" 排在 "XX 10" 前面
+fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+    let (ab, bb) = (a.as_bytes(), b.as_bytes());
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < ab.len() && j < bb.len() {
+        if ab[i].is_ascii_digit() && bb[j].is_ascii_digit() {
+            let (si, sj) = (i, j);
+            while i < ab.len() && ab[i].is_ascii_digit() {
+                i += 1;
+            }
+            while j < bb.len() && bb[j].is_ascii_digit() {
+                j += 1;
+            }
+            let na: u64 = a[si..i].parse().unwrap_or(0);
+            let nb: u64 = b[sj..j].parse().unwrap_or(0);
+            if na != nb {
+                return na.cmp(&nb);
+            }
+        } else {
+            if ab[i] != bb[j] {
+                return ab[i].cmp(&bb[j]);
+            }
+            i += 1;
+            j += 1;
+        }
+    }
+    (ab.len() - i).cmp(&(bb.len() - j))
 }

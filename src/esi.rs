@@ -428,8 +428,10 @@ pub fn fetch_asset_names(
     ids: &[i64],
 ) -> Result<HashMap<i64, String>, String> {
     let mut out = HashMap::new();
-    for chunk in ids.chunks(1000) {
-        let body = serde_json::to_string(chunk).map_err(|e| e.to_string())?;
+    let mut chunks: Vec<Vec<i64>> = ids.chunks(1000).map(|c| c.to_vec()).collect();
+    // ESI 对含无效 ID 的批次整批报错，失败时二分重试，跳过无效 ID
+    while let Some(chunk) = chunks.pop() {
+        let body = serde_json::to_string(&chunk).map_err(|e| e.to_string())?;
         let r = request(
             agent,
             "POST",
@@ -438,6 +440,11 @@ pub fn fetch_asset_names(
             Some(("application/json", body)),
         )?;
         if r.status != 200 {
+            if chunk.len() > 1 {
+                let mid = chunk.len() / 2;
+                chunks.push(chunk[..mid].to_vec());
+                chunks.push(chunk[mid..].to_vec());
+            }
             continue;
         }
         if let Ok(v) = serde_json::from_str::<Vec<serde_json::Value>>(&r.body) {
@@ -674,6 +681,97 @@ pub fn resolve_ship_types(
         }
     }
     (ships, checked)
+}
+
+/// 判断某个 Charge 分组是否属于武器弹药（排除脚本、纳米修复膏、采矿晶体、指挥脉冲等）
+fn is_ammo_group(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    if [
+        "capacitor booster",
+        "command burst",
+        "festival",
+        "mining crystal",
+        "structure",
+        "script",
+        "nanite",
+        "probe",
+        "breacher",
+        "fuel",
+        "modification",
+        "orbital",
+        "satellite",
+    ]
+    .iter()
+    .any(|k| n.contains(k))
+    {
+        return false;
+    }
+    [
+        "ammo",
+        "charge",
+        "crystal",
+        "missile",
+        "torpedo",
+        "rocket",
+        "bomb",
+        "plasma",
+        "condenser pack",
+    ]
+    .iter()
+    .any(|k| n.contains(k))
+}
+
+/// 拉取武器弹药的 type_id（Charge 类中属于武器弹药的组），用于弹药列展示。
+pub fn fetch_ammo_types(agent: &ureq::Agent) -> Result<Vec<i64>, String> {
+    let cat = request(
+        agent,
+        "GET",
+        &format!("{ESI}/universe/categories/8/?{DATASOURCE}"),
+        None,
+        None,
+    )?;
+    if cat.status != 200 {
+        return Err(brief_err(&cat.body));
+    }
+    let v: serde_json::Value = serde_json::from_str(&cat.body).map_err(|e| e.to_string())?;
+    let groups: Vec<i64> = v
+        .get("groups")
+        .and_then(|x| x.as_array())
+        .map(|a| a.iter().filter_map(|g| g.as_i64()).collect())
+        .unwrap_or_default();
+    let shared = std::sync::Mutex::new(Vec::<i64>::new());
+    let workers = 8usize;
+    let chunk = ((groups.len() + workers - 1) / workers).max(1);
+    std::thread::scope(|s| {
+        for part in groups.chunks(chunk) {
+            let shared = &shared;
+            let agent = agent.clone();
+            s.spawn(move || {
+                let mut local = Vec::new();
+                for gid in part {
+                    let url = format!("{ESI}/universe/groups/{gid}/?{DATASOURCE}");
+                    if let Ok(r) = request(&agent, "GET", &url, None, None) {
+                        if r.status == 200 {
+                            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&r.body) {
+                                let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
+                                if !is_ammo_group(name) {
+                                    continue;
+                                }
+                                if let Some(ts) = v.get("types").and_then(|x| x.as_array()) {
+                                    local.extend(ts.iter().filter_map(|t| t.as_i64()));
+                                }
+                            }
+                        }
+                    }
+                }
+                shared.lock().unwrap().extend(local);
+            });
+        }
+    });
+    let mut out = shared.into_inner().unwrap_or_default();
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
 }
 
 /// 把 SSO/ESI 的错误响应压缩成一行可读文本（避免把整页 HTML 塞进界面）

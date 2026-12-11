@@ -291,6 +291,22 @@
   .doctable .sname{font-weight:500;}
   .doctable .sid{color:var(--muted);font-size:11.5px;margin-left:6px;}
   .doctable .drlink{color:var(--accent);font-size:12.5px;}
+  .fuels{display:flex;align-items:center;gap:12px;white-space:nowrap;}
+  .fuel{display:flex;align-items:center;gap:5px;min-width:120px;flex:0 0 auto;}
+  .fuel .fn{font-size:11px;color:var(--muted);width:18px;flex:0 0 18px;font-family:ui-monospace,Consolas,monospace;}
+  .fuel .fn.wide{width:auto;flex:0 1 auto;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:inherit;}
+  .fuel .fb{flex:1;min-width:52px;height:7px;border-radius:4px;background:rgba(255,255,255,.09);overflow:hidden;}
+  .bars{display:flex;flex-direction:column;gap:5px;}
+  .bars .fuel{min-width:0;width:186px;}
+  .esclist{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#c8d4e6;}
+  .ammobtn{padding:4px 10px;font-size:11.5px;border-radius:7px;color:#9fdcff;
+    border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);}
+  .ammobtn:hover{background:rgba(56,189,248,.16);}
+  html[data-theme=light] .ammobtn{color:#0369a1;background:#e0f2fe;border-color:#7dd3fc;}
+  .fuel .fb i{display:block;height:100%;border-radius:4px;
+    background:linear-gradient(90deg,rgba(56,189,248,.9),rgba(167,139,250,.85));transition:width .25s;}
+  .fuel .fb.full i{background:linear-gradient(90deg,#34d399,#10b981);}
+  .fuel .fv{font-size:10.5px;color:#c8d4e6;font-variant-numeric:tabular-nums;}
   .docempty{padding:34px 18px;text-align:center;color:var(--muted);font-size:13px;}
   .field textarea{width:100%;min-height:180px;resize:vertical;background:rgba(255,255,255,.05);border:1px solid var(--line);
     border-radius:9px;color:var(--text);font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.7;
@@ -302,6 +318,8 @@
   html[data-theme=light] .doctable tbody tr:hover td{background:#f7f9fc;}
   html[data-theme=light] .doctable tr.bad td{background:#fff5f6;}
   html[data-theme=light] .doctable tr.bad:hover td{background:#ffe9ec;}
+  html[data-theme=light] .fuel .fb{background:rgba(15,23,42,.10);}
+  html[data-theme=light] .fuel .fv{color:#334155;}
   html[data-theme=light] .field textarea{background:#f7f9fc;color:#122033;}
   /* ---------- 浅色主题 ---------- */
   html[data-theme=light]{
@@ -1477,20 +1495,33 @@ function renderDocBody() {
   const c = docCfgById(DOC_SEL) || cfgs[0];
   const r = ((DOC && DOC.results) || []).find((x) => x.id === c.id);
   const ships = (r && r.ships) || [];
+  const bar = (f, short) => {
+    const pct = f.target > 0 ? Math.min(100, Math.round((f.qty / f.target) * 100)) : 100;
+    const num = f.target > 0 ? `${f.qty}/${f.target}` : `${f.qty}`;
+    const label = short === undefined ? f.name : short;
+    return `<div class="fuel" title="${esc(f.name)}"><span class="fn ${short === undefined ? 'wide' : ''}">${esc(label)}</span><span class="fb ${pct >= 100 ? 'full' : ''}"><i style="width:${pct}%"></i></span><span class="fv">${num}</span></div>`;
+  };
+  const bars = (list) => (list && list.length)
+    ? `<div class="bars">${list.map((f) => bar(f)).join('')}</div>`
+    : '<span style="color:var(--muted)">-</span>';
   const rows = ships.map((s, i) => {
-    const hard = s.diffs.filter((d) => !(
-      (d.kind === 'missing' && /cap booster/i.test(d.name))
-      || (d.kind === 'extra' && (d.note || '').includes('FrigateEscapeBay'))
-    )).length;
-    const hints = [];
-    if (s.cap_booster) hints.push('缺电池');
-    if (s.escape_bay) hints.push('有保蛋船');
+    const ammoN = (s.ammo || []).length;
+    const ammoHtml = ammoN
+      ? `<button class="ammobtn" data-ammo="1" data-cid="${esc(c.id)}" data-item="${s.item_id}">${ammoN} 种弹药</button>`
+      : '<span style="color:var(--muted)">-</span>';
+    const fuelHtml = (s.fuel && s.fuel.length)
+      ? `<div class="fuels">${s.fuel.map((f) => bar(f, f.name === 'Helium Isotopes' ? 'He' : f.name === 'Strontium Clathrates' ? 'Sr' : undefined)).join('')}</div>`
+      : '<span style="color:var(--muted)">-</span>';
+    const escapeHtml = (s.escape && s.escape.length)
+      ? `<div class="esclist">${s.escape.map((n) => `<span>${esc(n)}</span>`).join('')}</div>`
+      : '<span style="color:var(--muted)">-</span>';
     return `<tr class="${s.ok ? '' : 'bad'}" data-item="${s.item_id}" data-cid="${esc(c.id)}">
       <td><span class="sname">${s.name ? esc(s.name) : '#' + (i + 1)}</span><span class="sid">${s.item_id}</span></td>
-      <td><span class="pill ${s.ok ? 'ok' : 'bad'}">${s.ok ? '装备一致' : (hard || s.diffs.length) + ' 处差异'}</span></td>
-      <td>${hints.length
-        ? hints.map((h) => `<span class="pill warn">${h}</span>`).join(' ')
-        : '<span style="color:var(--muted)">-</span>'}</td>
+      <td><span class="pill ${s.ok ? 'ok' : 'bad'}">${s.ok ? '装备一致' : s.diffs.length + ' 处差异'}</span></td>
+      <td>${fuelHtml}</td>
+      <td>${bars(s.battery)}</td>
+      <td>${ammoHtml}</td>
+      <td>${escapeHtml}</td>
       <td>${s.ok ? '<span style="color:var(--muted)">-</span>' : '<span class="drlink">查看差异 →</span>'}</td>
     </tr>`;
   }).join('');
@@ -1503,7 +1534,7 @@ function renderDocBody() {
         <button class="btn" data-act="del" data-id="${esc(c.id)}">删除</button>
       </span>
     </div>` + (ships.length
-    ? `<table class="doctable"><thead><tr><th>舰船</th><th>状态</th><th>提示</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`
+    ? `<table class="doctable"><thead><tr><th>舰船</th><th>状态</th><th>燃料</th><th>电池</th><th>弹药</th><th>逃生仓</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`
     : '<div class="docempty">机库里没有这种船体。</div>');
 }
 
@@ -1594,6 +1625,32 @@ function renderDocResults() {
     <div class="stat"><div class="k">需要处理</div><div class="v" style="color:${total - ok ? 'var(--down)' : 'var(--muted)'}">${total - ok}<small>条</small></div></div>`;
   renderDocTabs();
   renderDocBody();
+}
+
+function openAmmoModal(cid, itemId) {
+  const c = ((DOC && DOC.results) || []).find((x) => x.id === cid);
+  if (!c) return;
+  const s = (c.ships || []).find((x) => x.item_id === itemId);
+  if (!s) return;
+  const ammo = s.ammo || [];
+  const rows = ammo.map((f) => {
+    const pct = f.target > 0 ? Math.min(100, Math.round((f.qty / f.target) * 100)) : 100;
+    return `<tr>
+      <td>${esc(f.name)}</td>
+      <td class="num">${f.qty}${f.target > 0 ? ' / ' + f.target : ''}</td>
+      <td style="width:46%"><div class="fuel" style="min-width:0;width:100%"><span class="fb ${pct >= 100 ? 'full' : ''}"><i style="width:${pct}%"></i></span></div></td>
+    </tr>`;
+  }).join('');
+  $('modal').style.width = '620px';
+  $('modal').innerHTML = `
+    <h3>${esc(s.name || c.ship_name)} · 弹药 <span style="color:var(--muted);font-size:12.5px;font-weight:400">${esc(c.ship_name)} #${itemId}</span></h3>
+    <div style="color:var(--muted);font-size:12.5px;margin:6px 0 12px">共 ${ammo.length} 种，进度条满格表示达到配置数量</div>
+    <table class="difftable">
+      <thead><tr><th>弹药</th><th>实际 / 配置</th><th>进度</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">关闭</button></div>`;
+  $('mask').classList.add('show');
 }
 
 function openDocDiff(cid, itemId) {
@@ -1736,6 +1793,11 @@ $('doc-tabs').addEventListener('dragend', () => {
   })));
 });
 $('doc-body').onclick = (e) => {
+  const ammo = e.target.closest('[data-ammo]');
+  if (ammo) {
+    openAmmoModal(ammo.dataset.cid, Number(ammo.dataset.item));
+    return;
+  }
   const act = e.target.closest('[data-act]');
   if (act) {
     if (act.dataset.act === 'edit') editDocModal(act.dataset.id);

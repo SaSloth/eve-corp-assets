@@ -641,6 +641,12 @@ fn handle(mut req: Request, state: &State) {
                 return json(req, 400, serde_json::json!({"error": "请先完成 EVE 授权"}));
             }
             if !refreshing {
+                // 手动刷新时强制重新拉取舰船自定义名
+                state
+                    .lock()
+                    .unwrap()
+                    .store
+                    .save("ship_names_at.json", &0i64);
                 let s2 = state.clone();
                 std::thread::spawn(move || do_refresh(s2));
             }
@@ -860,6 +866,27 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
         )
     };
 
+    // 武器弹药类型集合：把弹药从装备差异里分离出来单独展示
+    let mut ammo_ids: HashSet<i64> = {
+        let a = state.lock().unwrap();
+        a.store
+            .load::<Vec<i64>>("ammo_types.json")
+            .into_iter()
+            .collect()
+    };
+    if ammo_ids.is_empty() {
+        if let Ok(v) = esi::fetch_ammo_types(&agent) {
+            if !v.is_empty() {
+                ammo_ids = v.iter().copied().collect();
+                state
+                    .lock()
+                    .unwrap()
+                    .store
+                    .save("ammo_types.json", &v);
+            }
+        }
+    }
+
     let mut ids: HashMap<String, i64> = names
         .iter()
         .map(|(id, n)| (n.to_ascii_lowercase(), *id))
@@ -918,17 +945,26 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
 
     let attrs = sde::load_attributes(&dir, &agent, &needed);
 
-    // 舰船自定义名称（ESI assets/names）：本地永久缓存，缺的才请求
-    let mut item_names: HashMap<i64, String> = {
+    // 舰船自定义名称（ESI assets/names）：本地缓存，随资产刷新周期一起更新
+    let (mut item_names, names_at): (HashMap<i64, String>, i64) = {
         let a = state.lock().unwrap();
-        a.store.load("ship_names.json")
+        (
+            a.store.load("ship_names.json"),
+            a.store.load("ship_names_at.json"),
+        )
     };
-    let missing_names: Vec<i64> = ship_ids
-        .iter()
-        .cloned()
-        .filter(|id| !item_names.contains_key(id))
-        .collect();
-    if !missing_names.is_empty() {
+    let stale = names_at <= 0 || now() - names_at > (cfg.refresh_minutes.max(1) as i64) * 60;
+    // 过期时全量重新拉取（改名后能更新），否则只补缺失的
+    let wanted_names: Vec<i64> = if stale {
+        ship_ids.iter().copied().collect()
+    } else {
+        ship_ids
+            .iter()
+            .cloned()
+            .filter(|id| !item_names.contains_key(id))
+            .collect()
+    };
+    if !wanted_names.is_empty() {
         let mut tokens = tokens;
         if let Some(tk) = tokens.as_mut() {
             if tk.expires_at <= now() + 60 && !tk.refresh_token.is_empty() {
@@ -947,11 +983,16 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
         }
         if let Some(tk) = tokens.as_ref().map(|t| t.access_token.clone()).filter(|t| !t.is_empty()) {
             if snap.corp_id > 0 {
-                if let Ok(got) = esi::fetch_asset_names(&agent, snap.corp_id, &tk, &missing_names) {
+                if let Ok(got) =
+                    esi::fetch_asset_names(&agent, snap.corp_id, &tk, &wanted_names)
+                {
                     if !got.is_empty() {
                         item_names.extend(got);
                         let a = state.lock().unwrap();
                         a.store.save("ship_names.json", &item_names);
+                        if stale {
+                            a.store.save("ship_names_at.json", &now());
+                        }
                     }
                 }
             }
@@ -959,7 +1000,7 @@ fn build_doctrine(state: &State) -> Result<serde_json::Value, String> {
     }
 
     let checks = doctrine::DoctrineStore::evaluate(
-        &cfg_list, &snap, &flags, &names, &ids, &attrs, &item_names,
+        &cfg_list, &snap, &flags, &names, &ids, &attrs, &ammo_ids, &item_names,
     );
 
     let history = {
