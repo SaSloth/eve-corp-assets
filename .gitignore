@@ -1,0 +1,9 @@
+/target
+*.log
+.screenshots/
+.trae/
+
+/data/config.json
+/data/ecas.db*
+/data/tokens.json
+/data/qdoc_tokens.json

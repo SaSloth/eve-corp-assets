@@ -1,0 +1,16 @@
+{
+  "client_id": "",
+  "client_secret": "",
+  "refresh_minutes": 30,
+  "region_id": 10000002,
+  "port": 18000,
+  "hangar_names": [
+    "共享",
+    "散打",
+    "生产",
+    "建制",
+    "工业",
+    "旗舰",
+    "机密"
+  ]
+}

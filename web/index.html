@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>军团资产管理 · EVE Online</title>
+<style>
+  :root{
+    --bg:#070a11; --panel:rgba(255,255,255,0.04); --line:rgba(255,255,255,0.085);
+    --text:#e6ebf4; --muted:#8c99b0; --accent:#38bdf8; --up:#34d399; --down:#fb7185; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 560px at 10% -10%, rgba(56,189,248,0.12), transparent 60%),
+      radial-gradient(900px 520px at 95% -5%, rgba(167,139,250,0.10), transparent 55%),
+      var(--bg);
+    color:var(--text);min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 24px 48px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px;}
+  .brand{display:flex;align-items:center;gap:13px;}
+  .mark{width:36px;height:36px;border-radius:10px;border:1px solid rgba(56,189,248,.35);
+    background:linear-gradient(150deg,rgba(56,189,248,.22),rgba(167,139,250,.12));
+    display:grid;place-items:center;font-size:15px;color:#bfeaff;font-weight:700;letter-spacing:-.04em;}
+  .brand h1{margin:0;font-size:19px;font-weight:620;letter-spacing:-.01em;}
+  .brand .sub{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+  .chip{
+    display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:12px;color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .chip b{color:#cfd9ea;font-weight:600;}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--up);box-shadow:0 0 8px rgba(52,211,153,.8);}
+  .dot.busy{background:var(--accent);animation:pulse 1.1s infinite;}
+  .dot.err{background:var(--down);box-shadow:0 0 8px rgba(251,113,133,.8);}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  button{font-family:inherit;cursor:pointer;}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.045);color:#dbe6f6;
+    font-size:12.5px;padding:8px 14px;border-radius:9px;transition:.16s;
+  }
+  .btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16);}
+  .btn.primary{border-color:rgba(56,189,248,.42);background:rgba(56,189,248,.15);color:#cfeeff;}
+  .btn.primary:hover{background:rgba(56,189,248,.24);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:13px;margin-bottom:16px;}
+  .stat{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:15px 17px;
+    background:linear-gradient(165deg,rgba(255,255,255,.055),rgba(255,255,255,.012));}
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.06em;}
+  .stat .v{margin-top:8px;font-size:26px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+  .stat .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:5px;letter-spacing:0;}
+  .stat .f{margin-top:5px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+
+  .panel{border:1px solid var(--line);border-radius:16px;background:linear-gradient(170deg,rgba(255,255,255,.042),rgba(255,255,255,.012));overflow:hidden;}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .toolbar h2{margin:0;font-size:14.5px;font-weight:600;}
+  .toolbar .right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .search{position:relative;}
+  .search input{
+    width:250px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);font-family:inherit;font-size:12.5px;padding:8px 12px 8px 30px;outline:none;
+  }
+  .search input:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.07);}
+  .search svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);opacity:.45;}
+
+  .thead,.row{display:grid;grid-template-columns:minmax(0,1fr) 80px 128px 150px 118px;align-items:center;}
+  .thead{padding:9px 18px;font-size:11px;color:var(--muted);letter-spacing:.05em;border-bottom:1px solid var(--line);}
+  .thead .num,.row .num{text-align:right;font-variant-numeric:tabular-nums;}
+  .rows{padding:4px 0 10px;max-height:calc(100vh - 330px);overflow:auto;}
+  .rows::-webkit-scrollbar{width:9px;}
+  .rows::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:6px;}
+  .row{padding:0 18px;min-height:40px;border-bottom:1px solid rgba(255,255,255,.035);transition:background .12s;}
+  .row:hover{background:rgba(255,255,255,.032);}
+  .name{display:flex;align-items:center;gap:7px;min-width:0;padding-left:0;font-size:13px;}
+  .caret{
+    width:18px;height:18px;flex:0 0 18px;border:0;background:transparent;color:var(--muted);
+    display:grid;place-items:center;font-size:10px;transition:transform .15s;padding:0;
+  }
+  .caret.open{transform:rotate(90deg);color:var(--accent);}
+  .caret.none{opacity:.18;cursor:default;}
+  .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dde7f5;}
+  .badge{font-size:9.5px;letter-spacing:.05em;padding:2px 6px;border-radius:5px;flex:0 0 auto;
+    border:1px solid rgba(255,255,255,.12);color:var(--muted);}
+  .badge.loc{border-color:rgba(56,189,248,.35);color:#9fdcff;background:rgba(56,189,248,.09);}
+  .badge.hgr{border-color:rgba(56,189,248,.28);color:#bae6fd;background:rgba(56,189,248,.07);}
+  .badge.ship{border-color:rgba(52,211,153,.35);color:#a7f3d0;background:rgba(52,211,153,.08);}
+  .badge.cont{border-color:rgba(167,139,250,.3);color:#c4b5fd;background:rgba(167,139,250,.08);}
+  .row .num{font-size:12.5px;color:#c8d4e6;}
+  .row .val{font-size:12.5px;color:#eaf2ff;font-weight:600;}
+  .row.lv0 .nm{font-weight:600;color:#f0f6ff;}
+  .bar{height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin-left:8px;}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,rgba(56,189,248,.85),rgba(167,139,250,.75));}
+  .share{font-size:11px;color:var(--muted);text-align:right;}
+
+  .banner{display:none;margin-bottom:14px;padding:11px 15px;border-radius:11px;font-size:12.5px;
+    border:1px solid rgba(251,113,133,.32);background:rgba(251,113,133,.08);color:#ffd5da;}
+  .banner.show{display:block;}
+  .banner.warn{border-color:rgba(250,204,21,.28);background:rgba(250,204,21,.07);color:#fde68a;}
+
+  .mask{position:fixed;inset:0;background:rgba(4,7,12,.72);backdrop-filter:blur(6px);display:none;z-index:50;
+    align-items:center;justify-content:center;padding:24px;}
+  .mask.show{display:flex;}
+  .modal{width:min(600px,100%);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:16px;
+    background:#0b111c;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:24px 26px 22px;}
+  .modal h3{margin:0 0 4px;font-size:17px;font-weight:620;}
+  .modal .desc{color:var(--muted);font-size:12.5px;line-height:1.75;margin:0 0 18px;}
+  .field{margin-bottom:13px;}
+  .field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px;letter-spacing:.04em;}
+  .field input,.field select{
+    width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);font-family:inherit;font-size:13px;padding:9px 12px;outline:none;
+  }
+  .field input:focus,.field select:focus{border-color:rgba(56,189,248,.45);}
+  .field .hint{font-size:11px;color:rgba(140,153,176,.8);margin-top:5px;}
+  .modal .foot{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;}
+  .steps{counter-reset:s;margin:0 0 16px;padding:0;list-style:none;}
+  .steps li{position:relative;padding-left:28px;margin-bottom:9px;font-size:12.5px;color:#c6d2e4;line-height:1.65;}
+  .steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:1px;width:18px;height:18px;
+    border-radius:50%;border:1px solid rgba(56,189,248,.4);color:#9fdcff;font-size:10.5px;display:grid;place-items:center;}
+  .copy{display:flex;gap:7px;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;font-size:11.5px;color:#a8b6cc;margin:5px 0 4px;font-family:ui-monospace,Consolas,monospace;}
+  .copy button{margin-left:auto;border:0;background:transparent;color:var(--accent);font-size:11px;}
+  .scope{display:inline-block;font-size:11px;font-family:ui-monospace,Consolas,monospace;color:#9fdcff;
+    background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.2);border-radius:5px;padding:2px 6px;margin:2px 3px 2px 0;}
+  .empty{padding:46px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.9;}
+  .sk{height:38px;border-radius:8px;margin:9px 18px;background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(255,255,255,.09),rgba(255,255,255,.045));
+    background-size:200% 100%;animation:sh 1.4s infinite;}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:#0d1522;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:12.5px;
+    color:#dbe6f6;transition:.22s;pointer-events:none;z-index:99;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line);}
+  .tab{appearance:none;border:0;background:transparent;color:var(--muted);font-family:inherit;
+    font-size:13px;padding:9px 15px;border-bottom:2px solid transparent;margin-bottom:-1px;transition:.16s;}
+  .tab:hover{color:#dbe6f6;}
+  .tab.active{color:#cfeeff;border-bottom-color:var(--accent);}
+  .minput{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-family:inherit;font-size:12.5px;padding:8px 11px;outline:none;}
+  .minput:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.07);}
+  select.sel{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-family:inherit;font-size:12.5px;padding:8px 10px;outline:none;}
+  .taxwrap{max-height:calc(100vh - 400px);min-height:200px;overflow:auto;}
+  .taxtable{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;}
+  .taxtable th{position:sticky;top:0;z-index:3;background:#0a1019;color:var(--muted);font-weight:500;
+    font-size:12.5px;letter-spacing:.03em;text-align:right;padding:10px;white-space:nowrap;
+    border-bottom:1px solid var(--line);border-right:1px solid rgba(255,255,255,.07);}
+  .taxtable th.sortable{cursor:pointer;user-select:none;transition:color .12s;}
+  .taxtable th.sortable:hover{color:#dbe6f6;}
+  .taxtable th.sorted{color:var(--accent);}
+  .taxtable th .sarrow{font-size:9px;margin-left:3px;}
+  .taxtable td{padding:9px 10px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;
+    border-bottom:1px solid rgba(255,255,255,.055);border-right:1px solid rgba(255,255,255,.055);
+    font-size:14px;}
+  .taxtable th:last-child,.taxtable td:last-child{border-right:0;}
+  .taxtable th.l,.taxtable td.l{text-align:left;}
+  /* 左侧成员列冻结 */
+  .taxtable th:first-child,.taxtable td:first-child{position:sticky;left:0;z-index:2;background:#0a0e16;}
+  .taxtable th:first-child{z-index:4;background:#0a1019;}
+  .taxtable tbody tr.person{cursor:pointer;}
+  .taxtable tbody tr.person:hover td{background:rgba(31,45,64,.6);}
+  .taxtable tbody tr.person:hover td:first-child{background:#131c29;}
+  .taxtable tr.totalrow td{position:sticky;top:39px;z-index:2;background:#0c1420;font-weight:650;color:#eaf2ff;
+    border-bottom:1px solid var(--line);}
+  .taxtable tr.totalrow td:first-child{z-index:3;background:#0c1420;}
+  .taxtable tr.detail td{background:rgba(56,189,248,.05);color:#cfdbec;font-size:13px;
+    line-height:1.9;white-space:normal;text-align:left;padding:12px 16px;border-right:0;}
+  .pname{display:flex;align-items:center;gap:8px;min-width:0;}
+  .pname .nm2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dde7f5;font-weight:500;font-size:14px;}
+  .tagx,.tagp{font-size:10.5px;padding:1px 7px;border-radius:5px;flex:0 0 auto;}
+  .tagp{border:1px solid rgba(52,211,153,.35);color:#a7f3d0;background:rgba(52,211,153,.08);}
+  .tagx{border:1px solid rgba(167,139,250,.32);color:#c4b5fd;background:rgba(167,139,250,.08);}
+  .sbig{display:flex;height:24px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.06);}
+  .sbig i{display:block;height:100%;}
+  .rk{display:inline-block;font-size:9.5px;font-weight:700;line-height:15px;padding:0 5px;border-radius:4px;
+    margin-right:5px;vertical-align:1px;letter-spacing:.02em;}
+  .rk1{color:#3b2a05;background:linear-gradient(180deg,#ffe08a,#f5c33b);}
+  .rk2{color:#25303d;background:linear-gradient(180deg,#e8eef6,#b9c6d6);}
+  .rk3{color:#3a220f;background:linear-gradient(180deg,#f0bd8a,#cf8b4e);}
+  .legend{display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:11px;font-size:13px;}
+  .legend span{display:flex;align-items:center;gap:7px;color:#cfdbec;}
+  .legend b{width:10px;height:10px;border-radius:3px;display:inline-block;flex:0 0 auto;}
+  .pmgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media (max-width:820px){.pmgrid{grid-template-columns:1fr;}}
+  .pblock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.015);}
+  .pblock .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);
+    font-size:12px;color:var(--muted);background:rgba(255,255,255,.02);}
+  .pblock .bl{max-height:230px;overflow:auto;}
+  .charlist{max-height:230px;overflow:auto;}
+  .charrow{display:flex;align-items:center;gap:8px;padding:7px 11px;border-bottom:1px solid rgba(255,255,255,.04);}
+  .charrow .nm3{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;}
+  .charrow .amt{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .pcard{padding:8px 11px;margin:0;border-bottom:1px solid rgba(255,255,255,.04);
+    display:flex;gap:8px;align-items:center;}
+  .pcard .minput{flex:1;min-width:0;}
+  .pcard .cnt{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .pcard .x{border:0;background:transparent;color:var(--down);font-size:12px;font-family:inherit;cursor:pointer;}
+  .pempty{padding:10px 12px;font-size:12px;color:var(--muted);}
+  .pmini{display:flex;flex-wrap:wrap;gap:4px;padding:6px 11px 9px;border-bottom:1px solid rgba(255,255,255,.04);}
+  .pmini span{font-size:11px;padding:1px 7px;border-radius:5px;background:rgba(56,189,248,.09);
+    border:1px solid rgba(56,189,248,.22);color:#bfe6ff;}
+  .swt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;}
+  .mstat{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.8;}
+  a{color:var(--accent);}
+  .fitgrid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;padding:16px 18px;align-items:start;}
+  @media (max-width:820px){.fitgrid{grid-template-columns:1fr;}}
+  .fitlist{display:flex;flex-direction:column;gap:11px;}
+  .fitblock{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.015);padding:10px 11px;}
+  .fbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .fbhead .fbname{flex:1;min-width:0;}
+  .fbhead label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;}
+  .fbhead label input{width:74px;}
+  .fbhead .fbdrop{border:0;background:transparent;color:var(--down);font-size:16px;line-height:1;padding:2px 5px;}
+  .fitblock textarea{width:100%;min-height:132px;resize:vertical;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:ui-monospace,Consolas,monospace;
+    font-size:13px;line-height:1.7;padding:12px 14px;outline:none;}
+  .fitblock textarea:focus{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.06);}
+  .fitctl{display:flex;flex-direction:column;gap:9px;}
+  .fitctl label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);}
+  .fitctl .hint{font-size:11.5px;color:var(--muted);line-height:1.8;}
+  .fittable{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .fittable th{text-align:right;font-size:12px;color:var(--muted);font-weight:500;padding:9px 12px;
+    border-bottom:1px solid var(--line);white-space:nowrap;}
+  .fittable th:first-child{text-align:left;}
+  .fittable td{text-align:right;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05);
+    font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .fittable td:first-child{text-align:left;color:#dde7f5;}
+  .fittable tr.dim td{opacity:.6;}
+  .fittable .buy{color:#fbbf24;font-weight:600;}
+  .fittable .ok{color:var(--up);}
+  .fitmissing{font-size:12px;color:#fbbf24;line-height:1.8;padding:4px 18px 16px;}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
+  .dot.ok{background:var(--up);box-shadow:0 0 7px rgba(34,197,94,.65);}
+  .dot.bad{background:var(--down);box-shadow:0 0 7px rgba(239,68,68,.65);}
+  .chip.red{color:#fca5a5;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.1);}
+  .difftable{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .difftable th{position:sticky;top:0;background:#0b111c;text-align:left;color:var(--muted);font-weight:500;
+    font-size:12.5px;padding:9px 12px;border-bottom:1px solid var(--line);}
+  .difftable td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.05);}
+  .difftable tbody tr:hover td{background:rgba(255,255,255,.03);}
+  html[data-theme=light] .difftable tbody tr:hover td{background:#f7f9fc;}
+  html[data-theme=light] .difftable th{background:#fff;}
+  .difftable td.missing{color:#fca5a5;}
+  .difftable td.extra{color:#fbbf24;}
+  .difftable td.equivalent{color:#93c5fd;}
+  .trackchart{padding:12px 18px 18px;}
+  .tracklegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);}
+  .tracklegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle;}
+  @media (max-width:820px){
+    .thead{display:none;}
+    .row{grid-template-columns:minmax(0,1fr) 92px;}
+    .row .hide-sm{display:none;}
+    .search input{width:180px;}
+  }  .docship .shipname{font-weight:500;}
+  .docship .shipid{color:var(--muted);font-weight:400;font-size:11.5px;margin-left:5px;}
+  .pill{font-size:11px;padding:2px 9px;border-radius:999px;margin-left:auto;white-space:nowrap;}
+  .pill.ok{color:var(--up);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.32);}
+  .pill.bad{color:var(--down);background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.32);}
+  .pill.warn{color:#fbbf24;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.32);}
+  html[data-theme=light] .pill.warn{color:#a16207;background:#fffbeb;border-color:#fcd34d;}
+  .docship .drlink{margin-left:2px;}
+
+  .doctabs{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 0;border-bottom:1px solid var(--line);}
+  .doctab{appearance:none;border:1px solid var(--line);border-bottom:0;background:rgba(255,255,255,.02);color:var(--muted);
+    font-family:inherit;font-size:13px;padding:8px 14px;border-radius:9px 9px 0 0;display:flex;align-items:center;gap:7px;
+    white-space:nowrap;cursor:pointer;transition:.15s;}
+  .doctab:hover{color:var(--text);}
+  .doctab.active{background:rgba(56,189,248,.10);color:#cfeeff;border-color:rgba(56,189,248,.38);}
+  .doctab .n{font-size:11px;color:var(--muted);}
+  .doctab .d{width:7px;height:7px;border-radius:50%;flex:0 0 auto;}
+  .doctab .d.ok{background:var(--up);}
+  .doctab .d.bad{background:var(--down);}
+  .docbar{display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line);}
+  .docbar .t{font-size:15px;font-weight:620;}
+  .docbar .sub{font-size:12.5px;color:var(--muted);}
+  .doctable{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .doctable th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:9px 14px;
+    border-bottom:1px solid var(--line);white-space:nowrap;}
+  .doctable td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05);}
+  .doctable tbody tr:hover td{background:rgba(255,255,255,.03);}
+  .doctable tr.bad td{background:rgba(251,113,133,.05);}
+  .doctable tr.bad{cursor:pointer;}
+  .doctable tr.bad:hover td{background:rgba(251,113,133,.10);}
+  .doctable .sname{font-weight:500;}
+  .doctable .sid{color:var(--muted);font-size:11.5px;margin-left:6px;}
+  .doctable .drlink{color:var(--accent);font-size:12.5px;}
+  .docempty{padding:34px 18px;text-align:center;color:var(--muted);font-size:13px;}
+  .field textarea{width:100%;min-height:180px;resize:vertical;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    border-radius:9px;color:var(--text);font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.7;
+    padding:10px 12px;outline:none;}
+  .field textarea:focus{border-color:rgba(56,189,248,.45);}
+  html[data-theme=light] .doctab{background:#f8fafc;}
+  html[data-theme=light] .doctab.active{background:#e0f2fe;color:#075985;border-color:#7dd3fc;}
+  html[data-theme=light] .doctable td{border-bottom-color:rgba(15,23,42,.07);}
+  html[data-theme=light] .doctable tbody tr:hover td{background:#f7f9fc;}
+  html[data-theme=light] .doctable tr.bad td{background:#fff5f6;}
+  html[data-theme=light] .doctable tr.bad:hover td{background:#ffe9ec;}
+  html[data-theme=light] .field textarea{background:#f7f9fc;color:#122033;}
+  /* ---------- 浅色主题 ---------- */
+  html[data-theme=light]{
+    --bg:#eef2f8; --panel:rgba(15,23,42,.03); --line:rgba(15,23,42,.13);
+    --text:#122033; --muted:#5d6b82; --accent:#0284c7; --up:#059669; --down:#dc2626; --violet:#7c3aed;
+  }
+  html[data-theme=light] body{
+    background:
+      radial-gradient(900px 500px at 8% -10%, rgba(2,132,199,.10), transparent 60%),
+      radial-gradient(800px 460px at 95% -6%, rgba(124,58,237,.08), transparent 55%),
+      var(--bg);}
+  html[data-theme=light] .chip{background:#fff;color:#5d6b82;}
+  html[data-theme=light] .chip b{color:#122033;}
+  html[data-theme=light] .btn{background:#fff;color:#1e293b;border-color:rgba(15,23,42,.16);}
+  html[data-theme=light] .btn:hover{background:#eef4fb;border-color:rgba(15,23,42,.26);}
+  html[data-theme=light] .btn.primary{background:#e0f2fe;color:#075985;border-color:#7dd3fc;}
+  html[data-theme=light] .btn.primary:hover{background:#bfe6ff;}
+  html[data-theme=light] .stat{background:linear-gradient(165deg,#fff,#f6f9fd);}
+  html[data-theme=light] .panel{background:#fff;}
+  html[data-theme=light] .toolbar{background:#f8fafc;}
+  html[data-theme=light] .search input,
+  html[data-theme=light] .minput,
+  html[data-theme=light] select.sel,
+  html[data-theme=light] .field input,
+  html[data-theme=light] .field select{background:#f7f9fc;color:#122033;}
+  html[data-theme=light] .search input:focus,
+  html[data-theme=light] .minput:focus{background:#eef7ff;}
+  html[data-theme=light] .modal{background:#fff;box-shadow:0 30px 80px rgba(15,23,42,.18);}
+  html[data-theme=light] .mask{background:rgba(15,23,42,.4);}
+  html[data-theme=light] .toast{background:#fff;color:#122033;box-shadow:0 10px 30px rgba(15,23,42,.16);}
+  html[data-theme=light] .tab:hover{color:#122033;}
+  html[data-theme=light] .tab.active{color:#0369a1;}
+  html[data-theme=light] .nm,
+  html[data-theme=light] .row .num,
+  html[data-theme=light] .row .val,
+  html[data-theme=light] .row.lv0 .nm,
+  html[data-theme=light] .pname .nm2,
+  html[data-theme=light] .fittable td:first-child{color:#16233a;}
+  html[data-theme=light] .row{border-bottom-color:rgba(15,23,42,.06);}
+  html[data-theme=light] .row:hover{background:rgba(2,132,199,.05);}
+  html[data-theme=light] .rows::-webkit-scrollbar-thumb{background:rgba(15,23,42,.2);}
+  html[data-theme=light] .taxtable th,
+  html[data-theme=light] .taxtable th:first-child{background:#f7f9fc;}
+  html[data-theme=light] .taxtable td,
+  html[data-theme=light] .taxtable td:first-child{background:#fff;border-bottom-color:rgba(15,23,42,.07);border-right-color:rgba(15,23,42,.06);}
+  html[data-theme=light] .taxtable tr.totalrow td,
+  html[data-theme=light] .taxtable tr.totalrow td:first-child{background:#eef6ff;color:#0b2748;}
+  html[data-theme=light] .taxtable tbody tr.person:hover td,
+  html[data-theme=light] .taxtable tbody tr.person:hover td:first-child{background:#eaf4ff;}
+  html[data-theme=light] .taxtable tr.detail td{background:#f2f8ff;color:#33475f;}
+  html[data-theme=light] .fitblock,
+  html[data-theme=light] .docblock,
+  html[data-theme=light] .pblock{background:#fbfcfe;}
+  html[data-theme=light] .fitblock textarea,
+  html[data-theme=light] .docblock textarea{background:#f7f9fc;color:#122033;}
+  html[data-theme=light] .fittable td,
+  html[data-theme=light] .difftable td{border-bottom-color:rgba(15,23,42,.07);}
+  html[data-theme=light] .difftable td.missing{color:#b91c1c;}
+  html[data-theme=light] .difftable td.extra{color:#a16207;}
+  html[data-theme=light] .difftable td.equivalent{color:#1d4ed8;}
+  html[data-theme=light] .drhead{background:#f7f9fc;}
+  html[data-theme=light] .docship{border-top-color:rgba(15,23,42,.07);}
+  html[data-theme=light] .docship.bad:hover{background:#fff1f2;}
+  html[data-theme=light] .chip.red{color:#b91c1c;border-color:rgba(220,38,38,.35);background:#fef2f2;}
+  html[data-theme=light] .sbig{background:rgba(15,23,42,.08);}
+  html[data-theme=light] .legend span,
+  html[data-theme=light] .steps li{color:#33475f;}
+  html[data-theme=light] .copy{background:#f7f9fc;color:#475569;}
+  html[data-theme=light] .fitmissing,
+  html[data-theme=light] .fittable .buy{color:#a16207;}
+  html[data-theme=light] .banner{color:#9f1239;}
+  html[data-theme=light] .banner.warn{color:#854d0e;}
+</style>
+<script>
+try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}
+</script>
+<link rel="stylesheet" href="/implants.css">
+<script defer src="/implants.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark">CA</div>
+      <div>
+        <h1 id="corp-title">军团资产管理</h1>
+        <div class="sub" id="corp-sub">EVE Online · ESI 资产 · The Forge 星域最低卖单估价</div>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="chip" id="status-chip"><span class="dot"></span><span id="status-text">连接中</span></span>
+      <span class="chip" id="next-chip" style="display:none">下次同步 <b id="next-time">--:--</b></span>
+      <button class="btn primary" id="btn-auth" style="display:none">去授权</button>
+      <button class="btn" id="btn-refresh">立即刷新</button>
+      <button class="btn" id="btn-hangars">机库名称</button>
+      <button class="btn" id="btn-theme">浅色</button>
+      <button class="btn" id="btn-settings">设置</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="assets">资产总览</button>
+    <button class="tab" data-view="tax">纳税报表</button>
+    <button class="tab" data-view="fit">装配助手</button>
+    <button class="tab" data-view="implants">脑插计算</button>
+    <button class="tab" data-view="doc">建制检查</button>
+    <button class="tab" data-view="track">建制追踪</button>
+  </nav>
+
+  <div id="view-implants" style="display:none"></div>
+  <div id="view-assets">
+  <div class="stats" id="stats"></div>
+
+  <section class="panel" id="ship-panel" style="margin-bottom:16px;display:none">
+    <div class="toolbar">
+      <h2>舰船统计</h2>
+      <div class="right" id="ship-total"></div>
+    </div>
+    <div id="ship-list" style="padding:13px 18px 15px;display:flex;flex-wrap:wrap;gap:8px;max-height:190px;overflow:auto"></div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <h2>资产树 · 按机库 → 容器 / 舰船 → 部件</h2>
+      <div class="right">
+        <div class="search">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input id="search" placeholder="搜索物品 / 机库 / 舰船">
+        </div>
+        <button class="btn" id="btn-expand">全部展开</button>
+        <button class="btn" id="btn-collapse">收起</button>
+      </div>
+    </div>
+    <div class="thead">
+      <div>名称</div>
+      <div class="num">数量</div>
+      <div class="num hide-sm">单价 (ISK)</div>
+      <div class="num">价值 (ISK)</div>
+      <div class="num hide-sm">占上级</div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <p style="color:var(--muted);font-size:11.5px;line-height:1.9;margin-top:16px">
+    口径：总价值 = 军团钱包 ISK + 全部机库资产；机库价值 = 该位置内所有物品价值之和；
+    舰船价值 = 船体 + 装配模块 / 货柜 / 无人机舱内所有物品。估价取 The Forge 星域最低卖单价，
+    无卖单时回退最高买单价。资产与价格随 ESI 缓存周期刷新，不会持续请求。
+  </p>
+  </div>
+
+  <div id="view-tax" style="display:none">
+    <div class="stats" id="tax-stats"></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>成员纳税报表 · 已实际缴纳</h2>
+        <div class="right">
+          <input class="minput" id="tax-search" placeholder="搜索成员 / 角色" style="width:170px">
+          <select class="sel" id="tax-year"></select>
+          <button class="btn" id="btn-people">合并角色</button>
+          <button class="btn primary" id="btn-tax-sync">同步流水</button>
+        </div>
+      </div>
+      <div class="taxwrap">
+        <table class="taxtable">
+          <thead id="tax-thead"></thead>
+          <tbody id="tax-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <p style="color:var(--muted);font-size:12px;line-height:1.9;margin-top:16px">
+      口径：只统计已实际缴纳的赏金税与任务税（来自军团钱包流水，不按税率推算）。
+      点击月份表头可按该月金额正序 / 倒序排列成员。ESI 只保留最近约 30 天且最多 10 页的钱包流水，
+      更早的月份接口已经取不到；程序会把每次同步到的缴税记录保存在本机持续累积，
+      手动「同步流水」会做一次全量重扫，把接口还在保留期内的记录全部补齐。
+      同一玩家可以用多个角色缴税，在「合并角色」里归到同一成员即可合并统计。
+    </p>
+  </div>
+
+  <div id="view-fit" style="display:none">
+    <div class="stats" id="fit-stats"></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>装配助手 · 按机密机库缺口生成购物清单</h2>
+        <div class="right"><span class="chip" id="fit-hangar-chip">机库：机密</span></div>
+      </div>
+      <div class="fitgrid">
+        <div class="fitlist" id="fit-list"></div>
+        <div class="fitctl">
+          <label for="fit-site">装配地点</label>
+          <select id="fit-site" class="minput" style="width:100%;color-scheme:dark"></select>
+          <button class="btn" id="btn-fit-add">+ 添加配置</button>
+          <button class="btn primary" id="btn-fit-calc">计算缺口</button>
+          <button class="btn" id="btn-fit-janice">在 Janice 估价</button>
+          <button class="btn" id="btn-fit-copy">复制购物清单</button>
+          <div class="hint">
+            可以添加多份配置一起计算，EFT 标题和空槽会跳过，船体需另备。机库库存会在所有配置之间统一分配，不会重复计算。
+            只统计所选地点的指定机库里直放的物品和容器内的物品；机库里的舰船及其装配、货舱物品都不计入。
+            估价取 The Forge 星域最低卖单。「在 Janice 估价」会复制购物清单并打开 Janice 网页，粘贴即可。
+          </div>
+        </div>
+      </div>
+      <div id="fit-out"></div>
+    </section>
+  </div>
+
+  <div id="view-doc" style="display:none">
+    <div class="stats" id="doc-stats"></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>建制检查 · 按建制逐个核对机库舰船</h2>
+        <div class="right">
+          <span class="chip" id="doc-hangar-chip">机库：建制</span>
+          <button class="btn primary" id="btn-doc-add">+ 新建建制</button>
+        </div>
+      </div>
+      <div class="doctabs" id="doc-tabs"></div>
+      <div class="docbody" id="doc-body"></div>
+    </section>
+  </div>
+
+  <div id="view-track" style="display:none">
+    <section class="panel">
+      <div class="toolbar">
+        <h2>建制机库追踪 · 只统计已配置的建制船体</h2>
+        <div class="right tracklegend" id="track-legend"></div>
+      </div>
+      <div class="trackchart" id="track-chart"></div>
+    </section>
+  </div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="modal" id="modal"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let STATUS = null;
+let TREE = null;
+let expanded = new Set();
+let timerTick = 0;
+
+/* ---------- 工具 ---------- */
+const iskShort = (n) => {
+  const a = Math.abs(n);
+  if (a >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+  if (a >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return (n / 1e3).toFixed(1) + 'k';
+  return n.toFixed(0);
+};
+const iskFull = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+const two = (n) => String(n).padStart(2, '0');
+const fmtTs = (sec) => {
+  if (!sec) return '--';
+  const d = new Date(sec * 1000);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ---------- 状态 ---------- */
+async function loadStatus() {
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    STATUS = await r.json();
+  } catch (e) {
+    $('status-text').textContent = '本地服务未响应';
+    return;
+  }
+  renderStatus();
+  updateFitSites();
+  if (!STATUS.has_snapshot && TREE) {
+    TREE = null; expanded.clear(); renderStats(); renderTree();
+    DOC = null; docSeenAt = 0; renderDocResults(); renderTrack();
+  }
+  if (STATUS.has_snapshot && (!TREE || TREE.fetched_at !== STATUS.last_fetch)) {
+    loadTree();
+  }
+  // 纳税数据随资产自动刷新：服务端刷新完成后，这里把新结果拉下来
+  if ($('view-tax').style.display !== 'none') {
+    const at = STATUS.tax_fetched_at || 0;
+    if (at !== taxSeenAt) { taxSeenAt = at; loadTax(); }
+    else if (!TAX || STATUS.tax_fetching !== TAX.fetching || STATUS.tax_error !== TAX.error) loadTax();
+  }
+  // 建制检查随资产刷新自动重算
+  if (($('view-doc').style.display !== 'none' || $('view-track').style.display !== 'none')
+    && STATUS.last_fetch && STATUS.last_fetch !== docSeenAt) {
+    loadDoctrine();
+  }
+  if (!STATUS.authed && !STATUS.configured && !$('mask').classList.contains('show')) showSetup();
+}
+
+function renderStatus() {
+  const s = STATUS;
+  const chip = $('status-chip');
+  const dot = chip.querySelector('.dot');
+  dot.className = 'dot';
+  if (s.refreshing) { dot.classList.add('busy'); $('status-text').textContent = '同步中…'; }
+  else if (!s.configured) { dot.classList.add('err'); $('status-text').textContent = '未配置'; }
+  else if (s.auth_pending) { dot.classList.add('busy'); $('status-text').textContent = '授权中…'; }
+  else if (!s.authed) { dot.classList.add('err'); $('status-text').textContent = '未授权'; }
+  else if (s.error) { dot.classList.add('err'); $('status-text').textContent = '同步异常'; }
+  else { $('status-text').textContent = '已同步'; }
+
+  $('corp-title').textContent = s.corp_name || '军团资产';
+  $('corp-sub').textContent = (s.character_name ? `${s.character_name} · ` : '') +
+    `ESI 资产 · The Forge 星域最低卖单 · 每 ${s.refresh_minutes} 分钟同步`;
+
+  $('next-chip').style.display = s.authed && s.next_fetch ? 'inline-flex' : 'none';
+  tickCountdown();
+
+  const needAuth = s.configured && !s.authed;
+  $('btn-auth').style.display = needAuth ? 'inline-block' : 'none';
+  $('btn-auth').disabled = !!s.auth_pending;
+  $('btn-refresh').style.display = needAuth ? 'none' : 'inline-block';
+
+  const b = $('banner');
+  if (s.auth_pending && !s.authed) {
+    b.className = 'banner show warn';
+    b.innerHTML = '正在完成授权，凭据将在后台保存…' +
+      '<span style="opacity:.65;margin-left:8px">回调地址 ' + (s.callback_url || '') + '</span>';
+  } else if (needAuth) {
+    b.className = 'banner show warn';
+    const tip = s.auth_error
+      ? '授权失败：' + esc(s.auth_error) + '。'
+      : '尚未完成 EVE 授权。';
+    b.innerHTML = tip +
+      '<a href="/auth/start" style="margin-left:8px;font-weight:600">立即授权 →</a>' +
+      '<span style="opacity:.65;margin-left:8px">回调地址需为 ' + (s.callback_url || '') + '</span>';
+  } else if (s.error) {
+    b.className = 'banner show';
+    b.innerHTML = '同步失败：' + esc(s.error) +
+      '<a href="/auth/start" style="margin-left:10px">重新授权 →</a>';
+  } else if (s.last_fetch > s.prices_at) {
+    b.className = 'banner show warn';
+    b.textContent = '库存已刷新，估价暂不可用。报价时间 ' + fmtTs(s.prices_at)
+      + (s.wallet_locked ? ' · 钱包未计入' : '');
+  } else if (s.wallet_locked) {
+    b.className = 'banner show warn';
+    b.textContent = '钱包数据不可读（需要 Director 角色），当前总价值仅统计资产部分。';
+  } else {
+    b.className = 'banner';
+    b.textContent = '';
+  }
+  $('btn-refresh').disabled = s.refreshing || !s.authed;
+}
+
+function tickCountdown() {
+  if (!STATUS || !STATUS.next_fetch) return;
+  const left = STATUS.next_fetch - Math.floor(Date.now() / 1000) + timerTick * 0;
+  if (left <= 0) { $('next-time').textContent = '即将同步'; return; }
+  const m = Math.floor(left / 60), sec = left % 60;
+  $('next-time').textContent = `${two(m)}:${two(sec)}`;
+}
+
+/* ---------- 数据 ---------- */
+async function loadTree() {
+  try {
+    const r = await fetch('/api/tree', { cache: 'no-store' });
+    TREE = await r.json();
+  } catch (e) { return; }
+  renderStats();
+  renderTree();
+}
+
+function renderStats() {
+  const t = TREE || {};
+  const pct = t.item_count ? Math.round((t.priced_count / t.item_count) * 100) : 0;
+  $('stats').innerHTML = `
+    <div class="stat">
+      <div class="k">总价值</div>
+      <div class="v">${iskShort(t.total || 0)}<small>ISK</small></div>
+      <div class="f">${iskFull(t.total || 0)} ISK</div>
+    </div>
+    <div class="stat">
+      <div class="k">军团钱包现金</div>
+      <div class="v">${iskShort(t.isk || 0)}<small>ISK</small></div>
+      <div class="f">${(t.wallet_locked ? '权限不足，未计入' : '全部钱包分部合计')}</div>
+    </div>
+    <div class="stat">
+      <div class="k">机库资产价值</div>
+      <div class="v">${iskShort(t.asset_value || 0)}<small>ISK</small></div>
+      <div class="f">${t.hangar_count || 0} 个机库位置 · ${iskShort(t.asset_value || 0)} ISK</div>
+    </div>
+    <div class="stat">
+      <div class="k">资产条目 / 舰船</div>
+      <div class="v">${(t.item_count || 0).toLocaleString()}<small>件</small></div>
+      <div class="f">${t.ship_count || 0} 艘舰船 · ${(t.ships || []).length} 种船型 · 估价覆盖 ${pct}%</div>
+    </div>`;
+  renderShips(t);
+}
+
+function renderShips(t) {
+  const ships = t.ships || [];
+  const panel = $('ship-panel');
+  if (!ships.length) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  $('ship-total').innerHTML = `<span class="chip">共 <b>${t.ship_count}</b> 艘 · <b>${ships.length}</b> 种船型</span>`;
+  $('ship-list').innerHTML = ships.map((s) =>
+    `<span class="chip" title="${esc(s.name)} · 船体价值 ${iskFull(s.value)} ISK">${esc(s.name)} <b>×${s.count}</b></span>`
+  ).join('');
+}
+
+function badge(node) {
+  if (node.kind === 'location') return '<span class="badge loc">位置</span>';
+  if (node.kind === 'hangar') return '<span class="badge hgr">机库</span>';
+  if (node.kind === 'ship') return '<span class="badge ship">成船</span>';
+  if (node.kind === 'container') return '<span class="badge cont">容器</span>';
+  return '';
+}
+
+function rowHtml(node, depth, parentValue, keyPath) {
+  const share = parentValue > 0 ? (node.value / parentValue) * 100 : 0;
+  const caret = node.child_count > 0
+    ? `<button class="caret" data-key="${keyPath}">▶</button>`
+    : `<span class="caret none">•</span>`;
+  return `<div class="row ${depth === 0 ? 'lv0' : ''}" data-key="${keyPath}" data-depth="${depth}">
+    <div class="name" style="padding-left:${depth * 17}px">
+      ${caret}<span class="nm" title="${esc(node.name)}">${esc(node.name)}</span>${badge(node)}
+    </div>
+    <div class="num hide-sm">${node.qty > 1 ? node.qty.toLocaleString() : (node.qty === 1 ? '1' : '')}</div>
+    <div class="num hide-sm">${node.price > 0 ? iskShort(node.price) : '—'}</div>
+    <div class="num val">${iskShort(node.value)}</div>
+    <div class="num hide-sm">
+      <div class="share">${share.toFixed(1)}%</div>
+      <div class="bar"><i style="width:${Math.min(100, share).toFixed(1)}%"></i></div>
+    </div>
+  </div>`;
+}
+
+function renderTree() {
+  const rows = $('rows');
+  if (!TREE || !TREE.nodes || !TREE.nodes.length) {
+    rows.innerHTML = `<div class="empty">${emptyText()}</div>`;
+    return;
+  }
+  const q = $('search').value.trim().toLowerCase();
+  if (q) { renderSearch(q); return; }
+  rows.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  let idx = 0;
+  for (const n of TREE.nodes) {
+    const keyPath = `n${idx++}`;
+    const d = document.createElement('div');
+    d.dataset.wrap = keyPath;
+    d.dataset.depth = 0;
+    d.innerHTML = rowHtml(n, 0, TREE.asset_value, keyPath);
+    frag.appendChild(d);
+    if (expanded.has(keyPath)) {
+      frag.appendChild(childrenEl(n, 1, n.value, keyPath));
+    }
+  }
+  rows.appendChild(frag);
+}
+
+function childrenEl(node, depth, parentValue, keyPath) {
+  const box = document.createElement('div');
+  box.id = 'c-' + keyPath;
+  box.dataset.children = keyPath;
+  node.children.forEach((c, i) => {
+    const kp = `${keyPath}.${i}`;
+    const d = document.createElement('div');
+    d.dataset.wrap = kp;
+    d.dataset.depth = depth;
+    d.innerHTML = rowHtml(c, depth, parentValue, kp);
+    box.appendChild(d);
+    if (expanded.has(kp)) box.appendChild(childrenEl(c, depth + 1, c.value, kp));
+  });
+  return box;
+}
+
+function emptyText() {
+  if (!STATUS) return '加载中…';
+  if (!STATUS.configured) return '尚未配置 ESI 应用，请点击右上角「设置」完成一次性配置。';
+  if (!STATUS.authed) return '尚未授权 EVE 账号，请点击「设置 → 去授权」。';
+  if (STATUS.refreshing) return '正在从 ESI 拉取军团资产…';
+  return '暂无资产数据。可能该角色没有军团资产读取权限（需要 Accountant 或 Director 角色）。';
+}
+
+/* ---------- 搜索 ---------- */
+function renderSearch(q) {
+  const rows = $('rows');
+  const out = [];
+  const walk = (nodes, path, depth) => {
+    for (const n of nodes) {
+
+      const p = path ? path + ' / ' + n.name : n.name;
+      if (n.name.toLowerCase().includes(q)) out.push({ n, p, depth });
+      if (n.children && n.children.length) walk(n.children, p, depth + 1);
+    }
+  };
+  walk(TREE.nodes, '', 0);
+  if (!out.length) {
+    rows.innerHTML = '<div class="empty">没有匹配的物品。</div>';
+    return;
+  }
+  rows.innerHTML = out.map(({ n, p }) => `
+    <div class="row">
+      <div class="name">
+        <span class="caret none">•</span>
+        <span class="nm" title="${esc(n.name)}">${esc(n.name)}</span>
+        <span style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p)}</span>
+      </div>
+      <div class="num">${n.qty > 1 ? n.qty.toLocaleString() : ''}</div>
+      <div class="num hide-sm">${n.price > 0 ? iskShort(n.price) : '—'}</div>
+      <div class="num val">${iskShort(n.value)}</div>
+      <div class="num hide-sm"></div>
+    </div>`).join('');
+}
+
+/* ---------- 交互 ---------- */
+$('rows').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('.caret');
+  if (!btn || btn.classList.contains('none')) return;
+  const kp = btn.dataset.key;
+  const wrap = document.querySelector(`[data-wrap="${kp}"]`);
+  if (!wrap) return;
+  const existing = document.getElementById('c-' + kp);
+  if (expanded.has(kp)) {
+    expanded.delete(kp);
+    btn.classList.remove('open');
+    if (existing) existing.remove();
+  } else {
+    expanded.add(kp);
+    btn.classList.add('open');
+    if (!existing) {
+      const node = findNode(kp);
+      if (node) wrap.appendChild(childrenEl(node, Number(wrap.dataset.depth || 0) + 1, node.value, kp));
+    }
+  }
+});
+
+function findNode(kp) {
+  if (!TREE) return null;
+  const parts = kp.split('.').slice(1).map(Number);
+  let cur = TREE.nodes[Number(kp.split('.')[0].slice(1))];
+  for (const p of parts) {
+    if (!cur || !cur.children) return null;
+    cur = cur.children[p];
+  }
+  return cur;
+}
+
+$('btn-expand').onclick = () => {
+  if (!TREE) return;
+  TREE.nodes.forEach((n, i) => expanded.add(`n${i}`));
+  renderTree();
+  toast('已展开所有机库，可继续点击下钻');
+};
+$('btn-collapse').onclick = () => { expanded.clear(); renderTree(); };
+let searchH;
+$('search').addEventListener('input', () => {
+  clearTimeout(searchH);
+  searchH = setTimeout(renderTree, 220);
+});
+
+$('btn-auth').onclick = () => { window.location.href = '/auth/start'; };
+
+$('btn-refresh').onclick = async () => {
+  $('btn-refresh').disabled = true;
+  const r = await fetch('/api/refresh', { method: 'POST' });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); $('btn-refresh').disabled = false; return; }
+  toast('已开始刷新');
+  setTimeout(loadStatus, 800);
+};
+
+/* ---------- 设置 / 向导 ---------- */
+$('btn-settings').onclick = () => {
+  if (STATUS && !STATUS.configured) showSetup();
+  else showSettings();
+};
+$('btn-hangars').onclick = showHangarNames;
+$('mask').addEventListener('click', (e) => { if (e.target === $('mask')) closeModal(); });
+function closeModal() { $('mask').classList.remove('show'); $('modal').style.width = ''; }
+
+const DEFAULT_HANGARS = ['共享', '散打', '生产', '建制', '工业', '旗舰', '机密'];
+
+function showHangarNames() {
+  const cur = (STATUS && Array.isArray(STATUS.hangar_names) && STATUS.hangar_names.length === 7)
+    ? STATUS.hangar_names : DEFAULT_HANGARS;
+  $('modal').innerHTML = `
+    <h3>机库名称</h3>
+    <p class="desc">不同军团对 1-7 号机库的叫法不同（最多 7 个），名称只影响显示，不影响估值。<br>留空则显示为「机库 N」。</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+      ${cur.map((n, i) => `<div class="field"><label>机库 ${i + 1}</label>
+        <input class="hname" data-i="${i}" value="${esc(n || '')}" maxlength="20" placeholder="机库 ${i + 1}"></div>`).join('')}
+    </div>
+    <div class="foot" style="justify-content:space-between">
+      <button class="btn" id="btn-hreset">恢复默认</button>
+      <div style="display:flex;gap:9px">
+        <button class="btn" id="btn-hcancel">取消</button>
+        <button class="btn primary" id="btn-hsave">保存</button>
+      </div>
+    </div>`;
+  $('mask').classList.add('show');
+  $('btn-hcancel').onclick = closeModal;
+  $('btn-hreset').onclick = () => {
+    $('modal').querySelectorAll('.hname').forEach((el, i) => { el.value = DEFAULT_HANGARS[i]; });
+  };
+  $('btn-hsave').onclick = saveHangarNames;
+}
+
+async function saveHangarNames() {
+  const names = [...$('modal').querySelectorAll('.hname')].map((el) => el.value.trim());
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hangar_names: names }),
+  });
+  const j = await r.json();
+  if (!j.ok) { toast(j.error || '保存失败'); return; }
+  closeModal();
+  toast('机库名称已保存');
+  await loadStatus();
+  TREE = null; expanded.clear();
+  await loadTree();
+}
+
+function scopeTags() {
+  return [
+    'esi-assets.read_corporation_assets.v1',
+    'esi-wallet.read_corporation_wallets.v1',
+    'esi-universe.read_structures.v1',
+  ].map((s) => `<span class="scope">${s}</span>`).join('');
+}
+
+function showSetup() {
+  if (!STATUS) return;
+  const cb = STATUS.callback_url || 'http://localhost:18000/auth/callback';
+  $('modal').innerHTML = `
+    <h3>首次配置</h3>
+    <p class="desc">程序需要你自己的 EVE ESI 应用来读取军团资产，凭证只保存在本机
+      <code style="color:#9fdcff">%APPDATA%\\EveCorpAssets\\config.json</code>。</p>
+    <ol class="steps">
+      <li>打开 <a href="https://developers.eveonline.com/applications" target="_blank" rel="noreferrer">developers.eveonline.com</a>，点 Create New Application。</li>
+      <li>Connection Type 选 <b>Authentication &amp; API Access</b>。</li>
+      <li>Callback URL 填下面这个地址（端口固定，需完全一致）：</li>
+    </ol>
+    <div class="copy"><span>${esc(cb)}</span><button data-copy="${esc(cb)}">复制</button></div>
+    <p class="desc" style="margin:12px 0 8px">Scopes 勾选：</p>
+    <div style="margin-bottom:16px">${scopeTags()}</div>
+    <div class="field"><label>Client ID</label><input id="in-id" placeholder="例如 0a1b2c3d..." value="${esc(STATUS.client_id || '')}"></div>
+    <div class="field"><label>Client Secret</label><input id="in-secret" type="password" placeholder="只保存在本机"></div>
+    <div class="field"><label>自动同步周期</label>
+      <select id="in-min">
+        <option value="15">15 分钟</option>
+        <option value="30" selected>30 分钟</option>
+        <option value="60">60 分钟</option>
+        <option value="120">120 分钟</option>
+      </select>
+      <div class="hint">ESI 资产缓存约 20 分钟，周期过短不会拿到更新数据。</div>
+    </div>
+    <div class="foot">
+      <button class="btn primary" id="btn-save-auth">保存并去授权</button>
+    </div>`;
+  $('mask').classList.add('show');
+  $('modal').querySelectorAll('[data-copy]').forEach((b) => {
+    b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast('已复制'); };
+  });
+  $('btn-save-auth').onclick = saveAndAuth;
+}
+
+function showSettings() {
+  if (!STATUS) return;
+  const cb = STATUS.callback_url || '';
+  const authed = !!STATUS.authed;
+  const foot = authed
+    ? `<button class="btn" id="btn-logout">取消授权</button>
+       <div style="display:flex;gap:9px">
+         <button class="btn" id="btn-reauth">重新授权</button>
+         <button class="btn" id="btn-close">关闭</button>
+         <button class="btn primary" id="btn-save">保存</button>
+       </div>`
+    : `<span style="font-size:11.5px;color:var(--muted);align-self:center">尚未授权</span>
+       <div style="display:flex;gap:9px">
+         <button class="btn" id="btn-close">关闭</button>
+         <button class="btn primary" id="btn-auth-inline">保存并去授权</button>
+       </div>`;
+  $('modal').innerHTML = `
+    <h3>设置</h3>
+    <p class="desc">当前授权角色：<b>${esc(STATUS.character_name || '未授权')}</b>
+      ${STATUS.corp_name ? '· 军团 ' + esc(STATUS.corp_name) : ''}<br>
+      回调地址（固定）：<code style="color:#9fdcff">${esc(cb)}</code></p>
+    <div class="field"><label>Client ID</label><input id="in-id" value="${esc(STATUS.client_id || '')}"></div>
+    <div class="field"><label>Client Secret</label><input id="in-secret" type="password" placeholder="留空表示不修改"></div>
+    <div class="field"><label>自动同步周期</label>
+      <select id="in-min">
+        ${[15, 30, 60, 120].map((m) => `<option value="${m}" ${STATUS.refresh_minutes === m ? 'selected' : ''}>${m} 分钟</option>`).join('')}
+      </select>
+    </div>
+    <h4 style="margin:18px 0 8px;font-size:13px;color:#cfeeff">腾讯文档同步（机密机库）</h4>
+    <p class="desc">把所有地点「机密」机库的末级物品（含船内物品）按 A列物品 / B列数量 写入指定工作表（保留第 1 行表头）。需要腾讯文档开放平台应用的 Client ID / Secret，且含 scope.sheet 权限。</p>
+    <div class="field"><label>腾讯文档 Client ID</label><input id="q-id" value="${esc(STATUS.qdoc_client_id || '')}" placeholder="开放平台应用的 Client ID"></div>
+    <div class="field"><label>Client Secret</label><input id="q-secret" type="password" placeholder="留空表示不修改"></div>
+    <div class="field"><label>HTTPS 回调地址（开放平台登记）</label><input id="q-redirect" value="${esc(STATUS.qdoc_redirect_uri || '')}" placeholder="https://..."></div>
+    <div class="field"><label>文档 ID</label><input id="q-doc" value="${esc(STATUS.qdoc_encoded_id || '')}" placeholder="链接 /sheet/ 后面那段，如 DQm95ZE1ueVFpaWZs"></div>
+    <div class="field"><label>工作表 ID</label><input id="q-sheet" value="${esc(STATUS.qdoc_sheet_id || '')}" placeholder="链接 tab 参数，如 BB08J2"></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);margin:10px 0 4px">
+      <input type="checkbox" id="q-enabled" ${STATUS.qdoc_enabled ? 'checked' : ''}> 跟随资产刷新自动同步
+    </label>
+    <div style="display:flex;gap:9px;margin:8px 0 4px">
+      <button class="btn" id="q-auth">去授权</button>
+      <button class="btn" id="q-sync">立即同步</button>
+      <button class="btn" id="q-prev">预览数据</button>
+    </div>
+    <div class="hint" id="q-state">${STATUS.qdoc_authed ? '腾讯文档：已授权' : '腾讯文档：未授权'}${STATUS.qdoc_error ? ' · 最近错误：' + esc(STATUS.qdoc_error) : ''}</div>
+    <div class="foot" style="justify-content:space-between">${foot}</div>`;
+  $('mask').classList.add('show');
+  $('btn-close').onclick = closeModal;
+  if ($('q-auth')) $('q-auth').onclick = qdocAuth;
+  if ($('q-sync')) $('q-sync').onclick = qdocSyncNow;
+  if ($('q-prev')) $('q-prev').onclick = qdocPreview;
+  $('btn-save').onclick = () => saveSettings(false);
+  if ($('btn-auth-inline')) $('btn-auth-inline').onclick = () => saveSettings(true);
+  if ($('btn-reauth')) $('btn-reauth').onclick = () => saveSettings(true);
+  if ($('btn-logout')) {
+    $('btn-logout').onclick = async () => {
+      const result = await fetch('/api/logout', { method: 'POST' });
+      if (!result.ok) { toast('取消授权失败，请检查本地存储'); return; }
+      DOC = null; docSeenAt = 0;
+      $('doc-body').replaceChildren();
+      $('doc-tabs').replaceChildren();
+      $('doc-stats').replaceChildren();
+      renderTrack();
+      TREE = null; expanded.clear();
+      toast('已取消授权，可重新授权');
+      await loadStatus();
+      renderStats(); renderTree();
+      showSettings();
+    };
+  }
+}
+
+async function saveSettings(goAuth) {
+  const body = {
+    client_id: $('in-id').value.trim(),
+    client_secret: $('in-secret').value,
+    refresh_minutes: Number($('in-min').value),
+  };
+  if ($('q-id')) {
+    body.qdoc_client_id = $('q-id').value.trim();
+    body.qdoc_client_secret = $('q-secret').value;
+    body.qdoc_redirect_uri = $('q-redirect').value.trim();
+    body.qdoc_encoded_id = $('q-doc').value.trim();
+    body.qdoc_sheet_id = $('q-sheet').value.trim();
+    body.qdoc_enabled = $('q-enabled').checked;
+  }
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!j.ok) { toast(j.error || '保存失败'); return; }
+  if (goAuth) {
+    if (!j.configured) { toast('请填写 Client ID 与 Secret'); return; }
+    window.location.href = '/auth/start';
+    return;
+  }
+  toast('已保存');
+  closeModal();
+  loadStatus();
+}
+
+async function saveAndAuth() {
+  const body = {
+    client_id: $('in-id').value.trim(),
+    client_secret: $('in-secret').value,
+    refresh_minutes: Number($('in-min').value),
+  };
+  if (!body.client_id || !body.client_secret) { toast('请填写 Client ID 与 Secret'); return; }
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!j.ok) { toast(j.error || '保存失败'); return; }
+  window.location.href = '/auth/start';
+}
+
+/* ---------- 腾讯文档同步 ---------- */
+async function qdocSaveSettings() {
+  if (!$('q-id')) return null;
+  const body = {
+    qdoc_client_id: $('q-id').value.trim(),
+    qdoc_client_secret: $('q-secret').value,
+    qdoc_redirect_uri: $('q-redirect').value.trim(),
+    qdoc_encoded_id: $('q-doc').value.trim(),
+    qdoc_sheet_id: $('q-sheet').value.trim(),
+    qdoc_enabled: $('q-enabled').checked,
+  };
+  const r = await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return r.json().catch(() => ({ ok: false }));
+}
+
+async function qdocAuth() {
+  const saved = await qdocSaveSettings();
+  if (saved && !saved.ok) { toast(saved.error || '保存失败'); return; }
+  window.open('/qdoc/auth', '_blank');
+  const input = prompt('腾讯文档授权完成后，浏览器会跳到你的 HTTPS 回调地址。\n把完整回调地址（或其中的 code 参数）粘贴到这里：');
+  if (!input) return;
+  const r = await fetch('/qdoc/code', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: input }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); return; }
+  toast('腾讯文档授权成功');
+  closeModal();
+  await loadStatus();
+}
+
+async function qdocSyncNow() {
+  const saved = await qdocSaveSettings();
+  if (saved && !saved.ok) { toast(saved.error || '保存失败'); return; }
+  const r = await fetch('/qdoc/sync', { method: 'POST' });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); return; }
+  toast('已开始同步腾讯文档');
+  const label = $('q-state');
+  const poll = async () => {
+    await loadStatus();
+    if (!label.isConnected) return;
+    if (STATUS.qdoc_syncing) { label.textContent = '正在同步…'; setTimeout(poll, 1500); return; }
+    label.textContent = STATUS.qdoc_error || ('已同步 ' + STATUS.qdoc_rows + ' 行 · ' + fmtTs(STATUS.qdoc_last));
+  };
+  setTimeout(poll, 1000);
+}
+
+async function qdocPreview() {
+  const r = await fetch('/qdoc/preview');
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); return; }
+  const lines = (j.rows || []).slice(0, 20).map(([n, q]) => n + ' × ' + q).join('\n');
+  alert('机密机库 ' + j.hangar + '：共 ' + j.count + ' 种物品\n\n' + lines + (j.count > 20 ? '\n…' : ''));
+}
+
+/* ---------- 纳税报表 ---------- */
+let TAX = null;
+let taxYear = '';
+let taxOpen = new Set();
+let taxSort = { key: 'total', dir: -1 };
+let taxSearchH;
+let taxSeenAt = 0;
+
+const CHAR_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6',
+  '#60a5fa', '#f87171', '#2dd4bf', '#fb923c', '#c084fc', '#e879f9', '#84cc16'];
+const charColor = (i) => CHAR_COLORS[i % CHAR_COLORS.length];
+
+document.querySelectorAll('.tab').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+    const v = b.dataset.view;
+    $('view-assets').style.display = v === 'assets' ? '' : 'none';
+    $('view-tax').style.display = v === 'tax' ? '' : 'none';
+    $('view-fit').style.display = v === 'fit' ? '' : 'none';
+    $('view-doc').style.display = v === 'doc' ? '' : 'none';
+    $('view-track').style.display = v === 'track' ? '' : 'none';
+    $('view-implants').style.display = v === 'implants' ? '' : 'none';
+    if (v === 'implants') window.openImplants();
+    if (v === 'tax') loadTax();
+    if (v === 'fit') loadFit();
+    if (v === 'doc' || v === 'track') loadDoctrine();
+  };
+});
+
+async function loadTax() {
+  try {
+    const r = await fetch('/api/tax', { cache: 'no-store' });
+    TAX = await r.json();
+  } catch (e) { return; }
+  renderTax();
+}
+
+const cellVal = (c) => (c ? (c.tax || 0) : 0);
+const taxMonthLabel = (m, singleYear) =>
+  singleYear ? `${Number(m.slice(5, 7))}月` : `${m.slice(2, 4)}/${m.slice(5, 7)}`;
+const pctText = (v, base) => (base > 0 ? (v / base * 100).toFixed(1) + '%' : '—');
+
+function taxEmptyText() {
+  if (!TAX) return '加载中…';
+  if (!TAX.authed) return '尚未授权 EVE 账号，授权后即可同步军团钱包流水。';
+  if (!TAX.entry_count) return '暂无纳税记录。点击右上角「同步流水」从 ESI 拉取，首次需要一点时间。';
+  return '当前筛选下没有记录。';
+}
+
+function renderTax() {
+  const t = TAX;
+  if (!t) return;
+  const all = t.months || [];
+  // 年度切换：默认当前年度，固定绘制 1-12 月（没数据也留格子）
+  const curYear = String(new Date().getFullYear());
+  const years = (t.years || []).slice();
+  if (years.indexOf(curYear) < 0) years.push(curYear);
+  years.sort((a, b) => Number(b) - Number(a));
+  if (!taxYear || years.indexOf(taxYear) < 0) taxYear = curYear;
+  const months = [];
+  for (let i = 1; i <= 12; i++) months.push(`${taxYear}-${String(i).padStart(2, '0')}`);
+  const singleYear = true;
+
+  $('tax-year').innerHTML = years.map((y) => `<option value="${y}">${y} 年</option>`).join('');
+  $('tax-year').value = taxYear;
+  $('btn-tax-sync').disabled = !!t.fetching;
+
+  // 概览
+  const persons = t.persons || [];
+  const latest = all.length ? all[all.length - 1] : '';
+  const latestVal = latest
+    ? persons.reduce((s, p) => s + cellVal((p.months || {})[latest]), 0)
+    : 0;
+  const members = persons.filter((p) => p.key !== 'public').length;
+  const chars = persons.reduce((s, p) => s + (p.characters || []).length, 0);
+  const state = t.fetching ? '同步中…' : (t.error ? '同步失败' : (t.authed ? '已就绪' : '未授权'));
+  $('tax-stats').innerHTML = `
+    <div class="stat">
+      <div class="k">累计已缴税</div>
+      <div class="v">${iskShort(t.total || 0)}<small>ISK</small></div>
+      <div class="f">${iskFull(t.total || 0)} ISK · ${t.count || 0} 笔</div>
+    </div>
+    <div class="stat">
+      <div class="k">最近一个月${latest ? ' · ' + latest : ''}</div>
+      <div class="v">${iskShort(latestVal)}<small>ISK</small></div>
+      <div class="f">该月全部成员合计</div>
+    </div>
+    <div class="stat">
+      <div class="k">成员 / 角色</div>
+      <div class="v">${members}<small>人</small></div>
+      <div class="f">${chars} 个角色 · 可合并为同一人</div>
+    </div>
+    <div class="stat">
+      <div class="k">归档状态</div>
+      <div class="v" style="font-size:19px">${state}</div>
+      <div class="f">${t.error ? esc(t.error) + " · " : ""}${t.entry_count || 0} 条税记录${t.oldest ? ' · 起 ' + String(t.oldest).slice(0, 10) : ''}</div>
+    </div>`;
+
+  const q = ($('tax-search').value || '').trim().toLowerCase();
+  const sumOf = (p) => months.reduce((s, m) => s + cellVal((p.months || {})[m]), 0);
+  let list = persons.filter((p) => {
+    if (!q) return true;
+    if ((p.name || '').toLowerCase().includes(q)) return true;
+    return (p.characters || []).some((c) => (c.name || '').toLowerCase().includes(q));
+  });
+
+  // 排序：点击表头切换正序 / 倒序
+  const sk = taxSort.key;
+  const sd = taxSort.dir;
+  list.sort((a, b) => {
+    if (sk === 'name') return a.name.localeCompare(b.name, 'zh') * sd;
+    let va, vb;
+    if (sk === 'count') { va = a.count || 0; vb = b.count || 0; }
+    else if (sk === 'total') { va = sumOf(a); vb = sumOf(b); }
+    else { va = cellVal((a.months || {})[sk]); vb = cellVal((b.months || {})[sk]); }
+    return (va - vb) * sd;
+  });
+
+  const grand = list.reduce((s, p) => s + sumOf(p), 0);
+  const arrow = (k) => (sk === k ? `<span class="sarrow">${sd > 0 ? '▲' : '▼'}</span>` : '');
+  const thCls = (k) => `sortable${sk === k ? ' sorted' : ''}`;
+  const colCount = months.length + 2;
+
+  // 每月前三名（按全部成员，不受搜索影响）
+  const rank = {};
+  months.forEach((m) => {
+    const top = persons
+      .map((p) => ({ key: p.key, v: cellVal((p.months || {})[m]) }))
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v)
+      .slice(0, 3);
+    const map = {};
+    top.forEach((x, i) => { map[x.key] = i + 1; });
+    rank[m] = map;
+  });
+  const RK = ['', '1st', '2nd', '3rd'];
+
+  let head = `<tr><th class="l ${thCls('name')}" data-sort="name">成员 / 角色${arrow('name')}</th>`;
+  months.forEach((m) => {
+    head += `<th class="${thCls(m)}" data-sort="${m}">${taxMonthLabel(m, singleYear)}${arrow(m)}</th>`;
+  });
+  head += `<th class="${thCls('total')}" data-sort="total">合计${arrow('total')}</th></tr>`;
+  $('tax-thead').innerHTML = head;
+
+  if (!list.length) {
+    $('tax-body').innerHTML =
+      `<tr><td class="l" colspan="${colCount}"><div class="empty">${taxEmptyText()}</div></td></tr>`;
+    return;
+  }
+
+  // 合计行置顶
+  let body = '<tr class="totalrow"><td class="l">合计</td>';
+  months.forEach((m) => {
+    const v = list.reduce((s, p) => s + cellVal((p.months || {})[m]), 0);
+    body += `<td>${v !== 0 ? iskShort(v) : '—'}</td>`;
+  });
+  body += `<td>${iskShort(grand)}</td></tr>`;
+
+  list.forEach((p) => {
+    const total = sumOf(p);
+    const charsOf = p.characters || [];
+    const tags = (p.merged ? `<span class="tagp">${charsOf.length} 角色</span>` : '')
+      + (p.key === 'public' ? '<span class="tagx">公共</span>' : '');
+    body += `<tr class="person" data-key="${esc(p.key)}">
+      <td class="l"><div class="pname"><span class="nm2" title="${esc(p.name)}">${esc(p.name)}</span>${tags}</div></td>`;
+    months.forEach((m) => {
+      const v = cellVal((p.months || {})[m]);
+      const r = rank[m][p.key];
+      const badge = r ? `<span class="rk rk${r}">${RK[r]}</span>` : '';
+      body += `<td>${badge}${v !== 0 ? iskShort(v) : '—'}</td>`;
+    });
+    body += `<td><b>${iskShort(total)}</b></td></tr>`;
+    if (taxOpen.has(p.key)) body += taxDetailRow(p, months, total);
+  });
+  $('tax-body').innerHTML = body;
+}
+
+function taxDetailRow(p, months, total) {
+  const chars = (p.characters || []).map((c) => ({
+    ...c, total: months.reduce((sum, m) => sum + (c.months?.[m] || 0), 0)
+  })).filter(c => c.total !== 0).sort((a, b) => b.total - a.total);
+  const types = {};
+  months.forEach((m) => {
+    const c = (p.months || {})[m];
+    if (!c) return;
+    Object.entries(c.types || {}).forEach(([k, v]) => { types[k] = (types[k] || 0) + v; });
+  });
+  const typeText = Object.entries(types)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${esc(k)} ${iskShort(v)}`)
+    .join(' · ') || '—';
+  const bar = chars.length
+    ? '<div class="sbig">' + chars.map((c, i) => {
+      const w = total > 0 ? (c.total / total) * 100 : 0;
+      return `<i style="width:${w}%;background:${charColor(i)}" title="${esc(c.name)}"></i>`;
+    }).join('') + '</div>'
+      + '<div class="legend">' + chars.map((c, i) =>
+        `<span><b style="background:${charColor(i)}"></b>${esc(c.name)} `
+        + `${iskShort(c.total || 0)} · ${pctText(c.total || 0, total)}</span>`).join('') + '</div>'
+    : '<div class="pempty">该成员没有可归属的角色。</div>';
+  return `<tr class="detail"><td colspan="${months.length + 2}">
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">角色占比（合计 100%）</div>
+    ${bar}
+    <div style="margin-top:11px">税种构成：${typeText}</div>
+    <div style="color:var(--muted);margin-top:2px">区间合计 ${iskFull(total)} ISK</div>
+  </td></tr>`;
+}
+
+$('tax-body').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr.person');
+  if (!tr) return;
+  const k = tr.dataset.key;
+  if (taxOpen.has(k)) taxOpen.delete(k); else taxOpen.add(k);
+  renderTax();
+});
+$('tax-thead').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-sort]');
+  if (!th) return;
+  const k = th.dataset.sort;
+  if (taxSort.key === k) taxSort.dir = -taxSort.dir;
+  else taxSort = { key: k, dir: k === 'name' ? 1 : -1 };
+  renderTax();
+});
+$('tax-year').addEventListener('change', () => { taxYear = $('tax-year').value; renderTax(); });
+$('tax-search').addEventListener('input', () => {
+  clearTimeout(taxSearchH);
+  taxSearchH = setTimeout(renderTax, 180);
+});
+
+$('btn-tax-sync').onclick = async () => {
+  $('btn-tax-sync').disabled = true;
+  const r = await fetch('/api/tax/refresh', { method: 'POST' });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) { toast(j.error); $('btn-tax-sync').disabled = false; return; }
+  if (j.skipped) { toast(j.message || '钱包流水有缓存周期，请稍后再同步'); $('btn-tax-sync').disabled = false; return; }
+  toast('已开始同步钱包流水');
+  pollTaxSync(Date.now());
+};
+
+async function pollTaxSync(t0) {
+  await loadTax();
+  if (TAX && TAX.fetching && Date.now() - t0 < 90000) {
+    setTimeout(() => pollTaxSync(t0), 1500);
+    return;
+  }
+  $('btn-tax-sync').disabled = false;
+}
+
+/* ---------- 装配助手 ---------- */
+let FIT = null;
+let fitRevision = 0;
+let fitSiteKey = '';
+
+function resetFit() {
+  fitRevision++;
+  FIT = null;
+  $('fit-stats').innerHTML = '';
+  $('fit-hangar-chip').textContent = '机库：' + fitHangarName();
+  $('fit-out').innerHTML = '<div class="empty">请选择装配地点，确认配置后计算缺口。</div>';
+}
+
+function updateFitSites() {
+  const sites = Object.entries(STATUS.fit_sites || {}).sort((a, b) => a[1].localeCompare(b[1]));
+  const key = JSON.stringify([sites, STATUS.last_fetch, STATUS.hangar_names]);
+  if (fitSiteKey === key) return;
+  fitSiteKey = key;
+  const select = $('fit-site');
+  const previous = select.value;
+  select.replaceChildren(new Option('请选择装配地点', ''));
+  for (const [id, name] of sites) select.add(new Option(name, id));
+  select.add(new Option('不抵扣库存（全量采购）', '0'));
+  select.value = previous === '0' || sites.some(([id]) => id === previous) ? previous : '';
+  resetFit();
+}
+
+$('fit-site').onchange = resetFit;
+$('fit-list').addEventListener('input', resetFit);
+
+function fitHangarName() {
+  const names = (STATUS && STATUS.hangar_names) || [];
+  const n = names.find((x) => String(x).includes('机密'));
+  return n || names[6] || '机密';
+}
+
+function addFitBlock(name = '', ships = 1, text = '') {
+  const wrap = document.createElement('div');
+  wrap.className = 'fitblock';
+  wrap.innerHTML = `
+    <div class="fbhead">
+      <input class="minput fbname" placeholder="配置名称（可选）" value="${esc(name)}">
+      <label>数量 <input class="minput fbships" type="number" min="1" value="${ships}"></label>
+      <button class="fbdrop" title="删除此配置">×</button>
+    </div>
+    <textarea spellcheck="false" placeholder="每行一个物品，数量写成 x10，不带数量按 1 个计算">${esc(text)}</textarea>`;
+  wrap.querySelector('.fbdrop').onclick = () => {
+    wrap.remove();
+    resetFit();
+    if (!document.querySelector('.fitblock')) addFitBlock();
+  };
+  $('fit-list').appendChild(wrap);
+  return wrap;
+}
+
+function loadFit() {
+  $('fit-hangar-chip').textContent = '机库：' + (FIT?.hangar || fitHangarName());
+  if (!document.querySelector('.fitblock')) addFitBlock();
+  if (!FIT) {
+    $('fit-stats').innerHTML = '';
+    $('fit-out').innerHTML = '<div class="empty">粘贴装配配置，填写要配的条数，点「计算缺口」。多个配置会共用同一份机库库存。</div>';
+  }
+}
+
+async function fitCalc() {
+  const site = $('fit-site').value;
+  if (!site) { toast('请先选择装配地点'); return; }
+  resetFit();
+  const revision = fitRevision;
+  const fits = [...document.querySelectorAll('.fitblock')]
+    .map((b) => ({
+      text: b.querySelector('textarea').value,
+      ships: Number(b.querySelector('.fbships').value),
+    }))
+    .filter((f) => f.text.trim());
+  if (fits.some(f => !Number.isInteger(f.ships) || f.ships < 1 || f.ships > 100000)) { toast('数量必须是 1 到 100000 的整数'); return; }
+  if (!fits.length) { toast('请先粘贴装配配置'); return; }
+  const btn = $('btn-fit-calc');
+  btn.disabled = true;
+  btn.textContent = '计算中…';
+  try {
+    const r = await fetch('/api/fitting/calc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fits, site_id: Number(site) }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || '计算失败');
+    if (revision !== fitRevision) return;
+    FIT = j;
+    renderFit();
+    if (j.missing.length) { toast('有物品未识别，清单不完整'); return; }
+    const n = j.items.filter((i) => i.buy > 0).length;
+    toast(n ? `还需购买 ${n} 种物品` : '机库已经够了，无需购买');
+  } catch (e) {
+    toast(e.message || '计算失败');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '计算缺口';
+  }
+}
+
+function renderFit() {
+  const f = FIT;
+  if (!f) return;
+  $('fit-hangar-chip').textContent = '机库：' + f.hangar;
+  $('fit-stats').innerHTML = `
+    <div class="stat"><div class="k">目标数量</div><div class="v">${f.ships}<small>条</small></div><div class="f">${f.fits} 份配置</div></div>
+    <div class="stat"><div class="k">需要物品</div><div class="v">${f.kinds}<small>种</small></div></div>
+    <div class="stat"><div class="k">仍需购买</div><div class="v">${f.buy_kinds}<small>种</small></div></div>
+    <div class="stat"><div class="k">缺口估值</div><div class="v">${iskShort(f.total)}<small>ISK</small></div><div class="f">The Forge 星域最低卖单</div></div>`;
+  let html = '<table class="fittable"><thead><tr><th>物品</th><th>需求</th><th>机库已有</th><th>需购买</th><th>单价</th><th>小计</th></tr></thead><tbody>';
+  for (const i of f.items) {
+    html += `<tr class="${i.buy > 0 ? '' : 'dim'}">
+      <td>${esc(i.name)}</td>
+      <td>${i.need.toLocaleString('en-US')}</td>
+      <td>${i.have.toLocaleString('en-US')}</td>
+      <td class="${i.buy > 0 ? 'buy' : 'ok'}">${i.buy > 0 ? i.buy.toLocaleString('en-US') : '已够'}</td>
+      <td>${i.price > 0 ? iskShort(i.price) : '—'}</td>
+      <td>${i.buy > 0 && i.price > 0 ? iskShort(i.total) : '—'}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  if ((f.missing || []).length) {
+    html = `<div class="fitmissing">清单不完整，请核对以下未识别物品后重新计算：${f.missing.map(esc).join('、')}</div>` + html;
+  }
+  const unpriced = f.items.filter(i => i.buy > 0 && i.price <= 0).length;
+  if (unpriced) html = '<div class="fitmissing">' + unpriced + ' 种待购物品暂无价格，未计入估值，购物清单仍包含这些物品。</div>' + html;
+  $('fit-out').innerHTML = html;
+}
+
+function buyListText() {
+  if (!FIT) return '';
+  return FIT.items.filter((i) => i.buy > 0).map((i) => `${i.name}\t${i.buy}`).join('\n');
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
+}
+
+$('btn-fit-add').onclick = () => addFitBlock();
+$('btn-fit-calc').onclick = fitCalc;
+
+$('btn-fit-copy').onclick = async () => {
+  if (FIT?.missing.length) { toast('有未识别物品，请核对后重新计算'); return; }
+  const t = buyListText();
+  if (!t) { toast(FIT ? '机库已经够了，没有需要购买的物品' : '请先计算缺口'); return; }
+  toast((await copyText(t)) ? '购物清单已复制' : '复制失败，请手动选择');
+};
+
+$('btn-fit-janice').onclick = async () => {
+  if (FIT?.missing.length) { toast('有未识别物品，请核对后重新计算'); return; }
+  const t = buyListText();
+  if (!t) { toast(FIT ? '机库已经够了，没有需要购买的物品' : '请先计算缺口'); return; }
+  const ok = await copyText(t);
+  window.open('https://janice.e-351.com/', '_blank');
+  toast(ok ? '购物清单已复制，粘贴到 Janice 页面即可' : '打开 Janice 失败，请手动复制清单');
+};
+
+/* ---------- 建制检查 / 追踪 ---------- */
+let DOC = null;
+let DOC_LOADING = false;
+let docSeenAt = 0;
+
+async function loadDoctrine() {
+  if (DOC_LOADING) return;
+  DOC_LOADING = true;
+  if (!DOC) $('doc-body').innerHTML = '<div class="docempty">正在读取建制配置并核对机库，首次检查需要下载装备属性数据…</div>';
+  try {
+    const r = await fetch('/api/doctrine');
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || '加载失败');
+    DOC = j;
+    docSeenAt = j.fetched_at;
+    renderDocResults();
+    renderTrack();
+  } catch (e) {
+    toast(e.message || '加载失败');
+    $('doc-body').innerHTML = `<div class="docempty">${esc(e.message || '加载失败')}</div>`;
+  } finally {
+    DOC_LOADING = false;
+  }
+}
+
+let DOC_SEL = null;
+
+function docCfgById(id) {
+  return ((DOC && DOC.configs) || []).find((c) => c.id === id);
+}
+
+function renderDocTabs() {
+  const cfgs = (DOC && DOC.configs) || [];
+  const res = (DOC && DOC.results) || [];
+  $('doc-hangar-chip').textContent = '机库：' + ((DOC && DOC.hangar) || '建制') + (DOC?.attributes_ready === false ? ' · 未获取装备属性，仅按物品核对' : '');
+  if (!cfgs.length) DOC_SEL = null;
+  else if (!cfgs.some((c) => c.id === DOC_SEL)) DOC_SEL = cfgs[0].id;
+  $('doc-tabs').innerHTML = cfgs.map((c) => {
+    const r = res.find((x) => x.id === c.id);
+    const bad = r ? r.ships.some((s) => !s.ok) || r.missing_ships > 0 : false;
+    const n = r ? r.in_hangar : 0;
+    return `<button class="doctab ${c.id === DOC_SEL ? 'active' : ''}" data-id="${esc(c.id)}">
+      <span class="d ${bad ? 'bad' : 'ok'}"></span>${esc(c.name || c.ship_name)}
+      <span class="n">${n}/${r ? r.count : c.count || 1}</span>
+    </button>`;
+  }).join('');
+}
+
+function renderDocBody() {
+  const box = $('doc-body');
+  const cfgs = (DOC && DOC.configs) || [];
+  if (!cfgs.length) {
+    box.innerHTML = '<div class="docempty">还没有建制配置，点右上角「+ 新建建制」并粘贴 EFT 配置。</div>';
+    return;
+  }
+  const c = docCfgById(DOC_SEL) || cfgs[0];
+  const r = ((DOC && DOC.results) || []).find((x) => x.id === c.id);
+  const ships = (r && r.ships) || [];
+  const rows = ships.map((s, i) => {
+    const hard = s.hard_count;
+    const hints = [];
+    if (s.diffs.some(d => d.kind === 'equivalent')) hints.push('等效替代');
+    if (s.cap_booster) hints.push('缺电池');
+    if (s.escape_bay) hints.push('有保蛋船');
+    return `<tr class="${s.ok ? '' : 'bad'}" data-item="${s.item_id}" data-cid="${esc(c.id)}">
+      <td><span class="sname">${s.name ? esc(s.name) : '#' + (i + 1)}</span><span class="sid">${s.item_id}${s.quantity > 1 ? " × " + s.quantity : ""}</span></td>
+      <td><span class="pill ${s.ok ? 'ok' : 'bad'}">${s.ok ? '装备一致' : (hard || s.diffs.length) + ' 处差异'}</span></td>
+      <td>${hints.length
+        ? hints.map((h) => `<span class="pill warn">${h}</span>`).join(' ')
+        : '<span style="color:var(--muted)">-</span>'}</td>
+      <td>${!s.diffs.length ? '<span style="color:var(--muted)">-</span>' : '<span class="drlink">查看差异 →</span>'}</td>
+    </tr>`;
+  }).join('');
+  box.innerHTML = `<div class="docbar">
+      <span class="t">${esc(c.name || c.ship_name)}</span>
+      <span class="sub">船体 ${esc(c.ship_name || '-')} · 目标 ${c.count || 1} · 机库 ${r ? r.in_hangar : 0}</span>
+      ${r && r.missing_ships > 0 ? `<span class="chip red">缺 ${r.missing_ships} 条船体</span>` : ''}
+      <span style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn" data-act="edit" data-id="${esc(c.id)}">编辑配置</button>
+        <button class="btn" data-act="del" data-id="${esc(c.id)}">删除</button>
+      </span>
+    </div>` + (ships.length
+    ? `<table class="doctable"><thead><tr><th>舰船</th><th>状态</th><th>提示</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<div class="docempty">机库里没有这种船体。</div>');
+}
+
+function editDocModal(id) {
+  const c = docCfgById(id) || { id: '', name: '', ship_name: '', count: 1, text: '' };
+  $('modal').style.width = '620px';
+  $('modal').innerHTML = `
+    <h3>${id ? '编辑建制' : '新建建制'}</h3>
+    <p class="desc">粘贴 EFT 配置；首行 [船体, 名称] 会自动识别船体。保存后立即按当前机库重新核对。</p>
+    <div style="display:grid;grid-template-columns:1fr 130px;gap:12px">
+      <div class="field"><label>建制名称（可选）</label><input id="dx-name" value="${esc(c.name || '')}" placeholder="默认用船体名"></div>
+      <div class="field"><label>目标数量</label><input id="dx-count" type="number" min="1" value="${c.count || 1}"></div>
+    </div>
+    <div class="field"><label>船体名称</label><input id="dx-ship" value="${esc(c.ship_name || '')}" placeholder="如 Basilisk"></div>
+    <div class="field"><label>配置文本</label><textarea id="dx-text" spellcheck="false" placeholder="[Basilisk, 名称]&#10;高槽…">${esc(c.text || '')}</textarea></div>
+    <div class="foot" style="justify-content:space-between">
+      <span>${id ? '<button class="btn" id="dx-del" style="color:var(--down)">删除此建制</button>' : ''}</span>
+      <span style="display:flex;gap:9px">
+        <button class="btn" onclick="closeModal()">取消</button>
+        <button class="btn primary" id="dx-save">保存并检查</button>
+      </span>
+    </div>`;
+  $('mask').classList.add('show');
+  const ta = $('dx-text');
+  ta.addEventListener('input', () => {
+    const s = $('dx-ship');
+    const m = ta.value.match(/^\s*\[([^,\]]+)/);
+    if (m && !m[1].startsWith("Empty ")) s.value = m[1].trim();
+  });
+  if (id) {
+    $('dx-del').onclick = () => {
+      if (!confirm('删除建制「' + (c.name || c.ship_name) + '」？')) return;
+      closeModal();
+      saveDoctrine(((DOC && DOC.configs) || []).filter((x) => x.id !== id));
+    };
+  }
+  $('dx-save').onclick = () => {
+    const text = ta.value;
+    const ship = $('dx-ship').value.trim()
+      || ((text.match(/^\s*\[([^,\]]+)/) || [])[1] || '').trim();
+    if (!ship) { toast('请填写船体名称或粘贴配置'); return; }
+    const item = {
+      id: id || '',
+      name: $('dx-name').value.trim(),
+      ship_name: ship,
+      count: Math.max(1, parseInt($('dx-count').value, 10) || 1),
+      text,
+    };
+    const list = ((DOC && DOC.configs) || []).map((x) => ({
+      id: x.id, name: x.name, ship_name: x.ship_name, type_id: x.type_id, count: x.count, text: x.text,
+    }));
+    const idx = list.findIndex((x) => x.id === item.id);
+    if (idx >= 0) list[idx] = item; else list.push(item);
+    closeModal();
+    saveDoctrine(list);
+  };
+}
+
+async function saveDoctrine(configs) {
+  try {
+    const r = await fetch('/api/doctrine', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ configs }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || '保存失败');
+    DOC = j;
+    docSeenAt = j.fetched_at;
+    if (!docCfgById(DOC_SEL)) DOC_SEL = null;
+    renderDocResults();
+    renderTrack();
+    toast('建制配置已保存并重新核对');
+  } catch (e) {
+    toast(e.message || '保存失败');
+  }
+}
+
+function renderDocResults() {
+  const res = (DOC && DOC.results) || [];
+  let total = 0;
+  let ok = 0;
+  res.forEach((c) => c.ships.forEach((s) => { total += s.quantity; if (s.ok) ok += s.quantity; }));
+  $('doc-stats').innerHTML = `
+    <div class="stat"><div class="k">建制配置</div><div class="v">${res.length}<small>条</small></div></div>
+    <div class="stat"><div class="k">机库舰船</div><div class="v">${total}<small>条</small></div></div>
+    <div class="stat"><div class="k">装备一致</div><div class="v" style="color:var(--up)">${ok}<small>条</small></div></div>
+    <div class="stat"><div class="k">需要处理</div><div class="v" style="color:${total - ok ? 'var(--down)' : 'var(--muted)'}">${total - ok}<small>条</small></div></div>`;
+  renderDocTabs();
+  renderDocBody();
+}
+
+function openDocDiff(cid, itemId) {
+  const c = ((DOC && DOC.results) || []).find((x) => x.id === cid);
+  if (!c) return;
+  const s = c.ships.find((x) => x.item_id === itemId);
+  if (!s || !s.diffs.length) return;
+  const kinds = { missing: '缺少', extra: '多余', equivalent: '等效' };
+  const rows = s.diffs.map((d) => `<tr>
+      <td class="${esc(d.kind)}">${kinds[d.kind] || esc(d.kind)}</td>
+      <td>${esc(d.name)}</td>
+      <td>${d.qty}</td>
+      <td>${esc(d.note)}</td>
+    </tr>`).join('');
+  $('modal').style.width = '680px';
+  $('modal').innerHTML = `
+    <h3>${esc(s.name || c.ship_name)} <span style="color:var(--muted);font-size:12.5px;font-weight:400">${esc(c.ship_name)} #${itemId}</span></h3>
+    <div style="color:var(--muted);font-size:12.5px;margin:6px 0 12px">对照建制「${esc(c.name)}」，共 ${s.diffs.length} 处差异</div>
+    <table class="difftable">
+      <thead><tr><th>类型</th><th>装备</th><th>数量</th><th>说明</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">关闭</button></div>`;
+  $('mask').classList.add('show');
+}
+
+const TRACK_COLORS = ['#38bdf8', '#22c55e', '#f59e0b', '#a78bfa', '#f472b6', '#2dd4bf', '#f87171', '#facc15'];
+
+function renderTrack() {
+  const cfgs = (DOC && DOC.configs) || [];
+  const hist = ((DOC && DOC.history) || []).slice().sort((a, b) => a.at - b.at);
+  const hulls = [];
+  const seen = new Set();
+  for (const c of cfgs) {
+    if (c.type_id > 0 && !seen.has(c.type_id)) {
+      seen.add(c.type_id);
+      hulls.push(c);
+    }
+  }
+  $('track-legend').innerHTML = hulls.map((c, i) =>
+    `<span><i style="background:${TRACK_COLORS[i % TRACK_COLORS.length]}"></i>${esc(c.ship_name)}</span>`).join('');
+
+  const box = $('track-chart');
+  if (!hulls.length) {
+    box.innerHTML = '<div class="empty">先在「建制检查」里添加建制配置，追踪会自动统计这些船体的数量。</div>';
+    return;
+  }
+  if (!hist.length) {
+    box.innerHTML = '<div class="empty">还没有历史数据，资产刷新一次后开始记录。</div>';
+    return;
+  }
+
+  const W = 920;
+  const H = 300;
+  const L = 46;
+  const R = 18;
+  const T = 16;
+  const B = 36;
+  const xs = hist.map((h) => h.at);
+  const t0 = xs[0];
+  const t1 = xs[xs.length - 1];
+  const span = Math.max(1, t1 - t0);
+  const values = hulls.map((c) => hist.map((h) => Number((h.counts || {})[String(c.type_id)] || 0)));
+  let maxV = 1;
+  values.forEach((v) => v.forEach((n) => { if (n > maxV) maxV = n; }));
+  const y = (v) => T + (H - T - B) * (1 - v / maxV);
+  const x = (t) => (xs.length === 1 ? L + (W - L - R) / 2 : L + (W - L - R) * (t - t0) / span);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = Math.round((maxV * i) / 4);
+    const yy = y(v);
+    svg += `<line x1="${L}" y1="${yy}" x2="${W - R}" y2="${yy}" stroke="rgba(255,255,255,.08)" />`;
+    svg += `<text x="${L - 8}" y="${yy + 4}" fill="rgba(255,255,255,.45)" font-size="11" text-anchor="end">${v}</text>`;
+  }
+  const n = Math.min(5, hist.length);
+  for (let i = 0; i < n; i++) {
+    const idx = n === 1 ? 0 : Math.round((i * (hist.length - 1)) / (n - 1));
+    const d = new Date(xs[idx] * 1000);
+    const lab = `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    svg += `<text x="${x(xs[idx])}" y="${H - 12}" fill="rgba(255,255,255,.45)" font-size="11" text-anchor="middle">${lab}</text>`;
+  }
+  values.forEach((vals, i) => {
+    const color = TRACK_COLORS[i % TRACK_COLORS.length];
+    const pts = vals.map((v, j) => `${x(xs[j]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    svg += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" />`;
+    if (vals.length === 1) svg += `<circle cx="${x(xs[0])}" cy="${y(vals[0])}" r="3.5" fill="${color}" />`;
+    const last = vals.length - 1;
+    svg += `<text x="${x(xs[last]) + 6}" y="${y(vals[last]) + 4}" fill="${color}" font-size="11">${vals[last]}</text>`;
+  });
+  svg += '</svg>';
+  box.innerHTML = svg;
+}
+
+$('btn-doc-add').onclick = () => editDocModal(null);
+$('doc-tabs').onclick = (e) => {
+  const b = e.target.closest('.doctab');
+  if (!b) return;
+  DOC_SEL = b.dataset.id;
+  renderDocTabs();
+  renderDocBody();
+};
+$('doc-body').onclick = (e) => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    if (act.dataset.act === 'edit') editDocModal(act.dataset.id);
+    else if (act.dataset.act === 'del' && confirm('删除该建制？')) {
+      saveDoctrine(((DOC && DOC.configs) || []).filter((x) => x.id !== act.dataset.id));
+    }
+    return;
+  }
+  const row = e.target.closest('tr[data-item]');
+  if (!row) return;
+  openDocDiff(row.dataset.cid, Number(row.dataset.item));
+};
+
+// 白天 / 夜间主题
+function applyThemeLabel() {
+  const light = document.documentElement.getAttribute('data-theme') === 'light';
+  $('btn-theme').textContent = light ? '深色' : '浅色';
+}
+$('btn-theme').onclick = () => {
+  const light = document.documentElement.getAttribute('data-theme') === 'light';
+  if (light) document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', 'light');
+  try { localStorage.setItem('ecas-theme', light ? 'dark' : 'light'); } catch (e) {}
+  applyThemeLabel();
+};
+applyThemeLabel();
+
+/* ---------- 合并角色 ---------- */
+$('btn-people').onclick = () => {
+  if (!TAX) { toast('报表尚未加载'); return; }
+  if (!(TAX.known || []).length) { toast('还没有角色记录，请先同步行情流水'); return; }
+  showPeople();
+};
+
+function showPeople() {
+  const known = TAX.known || [];
+  const paid = {};
+  (TAX.persons || []).forEach((p) => (p.characters || []).forEach((c) => {
+    paid[c.id] = (paid[c.id] || 0) + (c.total || 0);
+  }));
+  const nameOf = {};
+  known.forEach((c) => { nameOf[c.id] = c.name; });
+  let draft = (TAX.persons_cfg || []).map((p) => ({
+    id: p.id, name: p.name, characters: [...(p.characters || [])],
+  }));
+  let q = '';
+  let onlyUnmerged = false;
+
+  $('modal').innerHTML = `
+    <h3>合并角色 / 成员管理</h3>
+    <p class="desc">同一位玩家可能用多个角色缴税。把角色归属到同一个成员，报表就会合并统计；
+    一个角色只能属于一个成员，未归属的角色各自独立成行。</p>
+    <div class="mstat" id="p-stat"></div>
+    <div class="pmgrid">
+      <div class="pblock">
+        <div class="bh"><span style="flex:1">已合并成员</span><span id="p-cnt"></span></div>
+        <div style="padding:9px 11px;display:flex;gap:8px;border-bottom:1px solid var(--line)">
+          <input class="minput" id="p-new" placeholder="新成员名称" style="flex:1;min-width:0">
+          <button class="btn" id="p-add">新建</button>
+        </div>
+        <div class="bl" id="p-list"></div>
+      </div>
+      <div class="pblock">
+        <div class="bh"><span style="flex:1">全部角色</span>
+          <label class="swt"><input type="checkbox" id="p-only" style="accent-color:var(--accent)"> 只看未合并</label>
+        </div>
+        <div style="padding:9px 11px;border-bottom:1px solid var(--line)">
+          <input class="minput" id="p-q" placeholder="搜索角色" style="width:100%">
+        </div>
+        <div class="charlist" id="p-chars"></div>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn" id="p-cancel">取消</button>
+      <button class="btn primary" id="p-save">保存</button>
+    </div>`;
+  $('modal').style.width = 'min(920px,100%)';
+  $('mask').classList.add('show');
+
+  const ownerOf = (cid) => {
+    for (const p of draft) if (p.characters.includes(cid)) return p.id;
+    return '';
+  };
+
+  const paintStat = () => {
+    const assigned = new Set();
+    draft.forEach((p) => p.characters.forEach((c) => assigned.add(c)));
+    const un = known.filter((c) => !assigned.has(c.id)).length;
+    $('p-stat').textContent =
+      `已合并 ${draft.length} 位成员 / ${assigned.size} 个角色 · 还有 ${un} 个角色未合并`;
+    $('p-cnt').textContent = `${draft.length} 人`;
+  };
+
+  const paintChars = () => {
+    let visible = known.filter((c) => !q || (c.name || '').toLowerCase().includes(q));
+    if (onlyUnmerged) visible = visible.filter((c) => !ownerOf(c.id));
+    const shown = visible;
+    $('p-chars').innerHTML = shown.length
+      ? shown.map((c) => {
+        const cur = ownerOf(c.id);
+        const opts = ['<option value="">未归属</option>'].concat(
+          draft.map((p) => `<option value="${esc(p.id)}"${cur === p.id ? ' selected' : ''}>${esc(p.name || '未命名')}</option>`)
+        ).join('');
+        return `<div class="charrow"><span class="nm3" title="${esc(c.name)}">${esc(c.name)}</span>
+          <span class="amt">${iskShort(paid[c.id] || 0)}</span>
+          <select class="sel p-sel" data-cid="${c.id}">${opts}</select></div>`;
+      }).join('')
+      : '<div class="pempty">没有匹配的角色。</div>';
+    $('p-chars').querySelectorAll('.p-sel').forEach((s) => {
+      s.onchange = () => {
+        const cid = Number(s.dataset.cid);
+        draft.forEach((p) => { p.characters = p.characters.filter((x) => x !== cid); });
+        if (s.value) {
+          const t = draft.find((p) => p.id === s.value);
+          if (t) t.characters.push(cid);
+        }
+        paintList();
+        paintStat();
+        if (onlyUnmerged) paintChars();
+      };
+    });
+  };
+
+  const paintList = () => {
+    $('p-list').innerHTML = draft.length
+      ? draft.map((p, i) => `<div class="pcard">
+          <input class="minput p-name" data-i="${i}" value="${esc(p.name)}" placeholder="成员名称">
+          <span class="cnt">${p.characters.length} 角色</span>
+          <button class="x" data-del="${i}">删除</button>
+        </div>
+        ${p.characters.length ? `<div class="pmini">${p.characters
+          .map((c) => `<span>${esc(nameOf[c] || ('角色 #' + c))}</span>`).join('')}</div>` : ''}`).join('')
+      : '<div class="pempty">还没有合并成员。新建成员后把多个角色选给它即可合并。</div>';
+    $('p-list').querySelectorAll('.p-name').forEach((el) => {
+      el.oninput = () => { draft[Number(el.dataset.i)].name = el.value; };
+    });
+    $('p-list').querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = () => {
+        draft.splice(Number(b.dataset.del), 1);
+        paintList();
+        paintChars();
+        paintStat();
+      };
+    });
+  };
+
+  $('p-add').onclick = () => {
+    const nm = ($('p-new').value || '').trim();
+    draft.push({ id: 'new' + Date.now() + Math.floor(Math.random() * 1000), name: nm || '新成员', characters: [] });
+    $('p-new').value = '';
+    paintList();
+    paintChars();
+    paintStat();
+  };
+  $('p-q').oninput = () => { q = ($('p-q').value || '').trim().toLowerCase(); paintChars(); };
+  $('p-only').onchange = () => { onlyUnmerged = $('p-only').checked; paintChars(); };
+  $('p-cancel').onclick = closeModal;
+  $('p-save').onclick = async () => {
+    const button = $('p-save');
+    button.disabled = true;
+    const persons = draft.filter(p => p.characters.length).map(p => ({
+      id: String(p.id).startsWith('new') ? '' : p.id,
+      name: p.name.trim() || '未命名成员',
+      characters: p.characters
+    }));
+    try {
+      const r = await fetch('/api/tax/people', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({action: 'replace', persons}),
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || '成员保存失败');
+    } catch (e) {
+      button.disabled = false;
+      toast(e.message);
+      return;
+    }
+    closeModal();
+    toast('成员合并已保存');
+    await loadTax();
+  };
+
+  paintList();
+  paintChars();
+  paintStat();
+}
+
+/* ---------- 启动 ---------- */
+loadStatus();
+setInterval(loadStatus, 5000);
+setInterval(() => { timerTick++; tickCountdown(); }, 1000);
+</script>
+</body>
+</html>
