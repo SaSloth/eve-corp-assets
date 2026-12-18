@@ -4,6 +4,7 @@ mod doctrine;
 mod esi;
 mod fitting;
 mod implants;
+mod characters;
 mod model;
 mod qdoc;
 mod sde;
@@ -26,6 +27,7 @@ fn redirect_uri() -> String {
 
 struct App {
     store: Store,
+    characters: characters::Shared,
     cfg: Config,
     tokens: Option<Tokens>,
     snap: Option<Snapshot>,
@@ -110,6 +112,7 @@ fn main() {
     }
 
     let state: State = Arc::new(Mutex::new(App {
+        characters: characters::open(&store.dir),
         store,
         cfg: cfg.clone(),
         tokens,
@@ -244,6 +247,11 @@ fn handle(mut req: Request, state: &State) {
     }
 
     match (method.as_str(), path.as_str()) {
+        ("GET", "/characters.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/characters.js").to_owned()),
+        ("GET", "/characters.css") => respond(req,200,"text/css; charset=utf-8",include_str!("../web/characters.css").to_owned()),
+        (_, p) if p == "/api/characters" || p.starts_with("/api/characters/")
+            || (p == "/auth/callback" && method == Method::Get && query.get("state").is_some_and(|s| s.starts_with("char-"))) =>
+            characters::handle(req, state, p, &query),
         ("GET", "/api/implants") => json(req, 200, implants::quotes(state, query.get("refresh").is_some_and(|v| v=="1"))),
         ("GET", "/implants.json") => respond(req,200,"application/json; charset=utf-8",implants::CATALOG.to_owned()),
         ("GET", "/implants.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/implants.js").to_owned()),

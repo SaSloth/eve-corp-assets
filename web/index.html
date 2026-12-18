@@ -377,6 +377,8 @@
 <script>
 try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}
 </script>
+<link rel="stylesheet" href="/characters.css">
+<script defer src="/characters.js"></script>
 <link rel="stylesheet" href="/implants.css">
 <script defer src="/implants.js"></script>
 </head>
@@ -405,6 +407,7 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
 
   <nav class="tabs">
     <button class="tab active" data-view="assets">资产总览</button>
+    <button class="tab" data-view="characters">角色资产</button>
     <button class="tab" data-view="tax">纳税报表</button>
     <button class="tab" data-view="fit">装配助手</button>
     <button class="tab" data-view="implants">脑插计算</button>
@@ -412,6 +415,7 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
     <button class="tab" data-view="track">建制追踪</button>
   </nav>
 
+  <div id="view-characters" style="display:none"></div>
   <div id="view-implants" style="display:none"></div>
   <div id="view-assets">
   <div class="stats" id="stats"></div>
@@ -603,7 +607,7 @@ async function loadStatus() {
     && STATUS.last_fetch && STATUS.last_fetch !== docSeenAt) {
     loadDoctrine();
   }
-  if ($('view-implants').style.display === 'none' && !STATUS.authed && !STATUS.configured && !$('mask').classList.contains('show')) showSetup();
+  if (location.hash !== '#characters' && $('view-characters').style.display === 'none' && $('view-implants').style.display === 'none' && !STATUS.authed && !STATUS.configured && !$('mask').classList.contains('show')) showSetup();
 }
 
 function renderStatus() {
@@ -954,7 +958,8 @@ function showSetup() {
     </ol>
     <div class="copy"><span>${esc(cb)}</span><button data-copy="${esc(cb)}">复制</button></div>
     <p class="desc" style="margin:12px 0 8px">Scopes 勾选：</p>
-    <div style="margin-bottom:16px">${scopeTags()}</div>
+    <div style="margin-bottom:16px">${scopeTags()}
+      <p class="hint">如需浏览个人资产，请同时勾选 <b>esi-assets.read_assets.v1</b>。每个角色单独授权。</p></div>
     <div class="field"><label>Client ID</label><input id="in-id" placeholder="例如 0a1b2c3d..." value="${esc(STATUS.client_id || '')}"></div>
     <div class="field"><label>Client Secret</label><input id="in-secret" type="password" placeholder="只保存在本机"></div>
     <div class="field"><label>自动同步周期</label>
@@ -968,6 +973,7 @@ function showSetup() {
     </div>
     <div class="foot">
       <button class="btn" id="btn-implants-only">先用脑插计算</button>
+      <button class="btn" id="btn-save-personal">保存并添加角色</button>
       <button class="btn primary" id="btn-save-auth">保存并去授权</button>
     </div>`;
   $('mask').classList.add('show');
@@ -978,7 +984,8 @@ function showSetup() {
     closeModal();
     document.querySelector('[data-view="implants"]').click();
   };
-  $('btn-save-auth').onclick = saveAndAuth;
+  $('btn-save-auth').onclick = () => saveAndAuth();
+  $('btn-save-personal').onclick = () => saveAndAuth(true);
 }
 
 function showSettings() {
@@ -1081,7 +1088,7 @@ async function saveSettings(goAuth) {
   loadStatus();
 }
 
-async function saveAndAuth() {
+async function saveAndAuth(personal = false) {
   const body = {
     client_id: $('in-id').value.trim(),
     client_secret: $('in-secret').value,
@@ -1093,6 +1100,7 @@ async function saveAndAuth() {
   });
   const j = await r.json();
   if (!j.ok) { toast(j.error || '保存失败'); return; }
+  if (personal) { closeModal(); await window.startCharacter(); return; }
   window.location.href = '/auth/start';
 }
 
@@ -1177,6 +1185,10 @@ document.querySelectorAll('.tab').forEach((b) => {
     $('view-doc').style.display = v === 'doc' ? '' : 'none';
     $('view-track').style.display = v === 'track' ? '' : 'none';
     $('view-implants').style.display = v === 'implants' ? '' : 'none';
+    $('view-characters').style.display = v === 'characters' ? '' : 'none';
+    document.body.classList.toggle('personal-view', v === 'characters');
+    if (v === 'characters') window.openCharacters();
+    else if (location.hash === '#characters') history.replaceState(null, '', location.pathname);
     if (v === 'implants') window.openImplants();
     if (v === 'tax') loadTax();
     if (v === 'fit') loadFit();
