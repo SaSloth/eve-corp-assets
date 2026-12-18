@@ -396,6 +396,8 @@
 <script>
 try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}
 </script>
+<link rel="stylesheet" href="/implants.css">
+<script defer src="/implants.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -424,10 +426,12 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
     <button class="tab active" data-view="assets">资产总览</button>
     <button class="tab" data-view="tax">纳税报表</button>
     <button class="tab" data-view="fit">装配助手</button>
+    <button class="tab" data-view="implants">脑插计算</button>
     <button class="tab" data-view="doc">建制检查</button>
     <button class="tab" data-view="track">建制追踪</button>
   </nav>
 
+  <div id="view-implants" style="display:none"></div>
   <div id="view-assets">
   <div class="stats" id="stats"></div>
 
@@ -1085,6 +1089,8 @@ document.querySelectorAll('.tab').forEach((b) => {
     $('view-fit').style.display = v === 'fit' ? '' : 'none';
     $('view-doc').style.display = v === 'doc' ? '' : 'none';
     $('view-track').style.display = v === 'track' ? '' : 'none';
+    $('view-implants').style.display = v === 'implants' ? '' : 'none';
+    if (v === 'implants') window.openImplants();
     if (v === 'tax') loadTax();
     if (v === 'fit') loadFit();
     if (v === 'doc' || v === 'track') loadDoctrine();

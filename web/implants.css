@@ -1,0 +1,26 @@
+.tabs {overflow-x:auto}
+.tab {white-space:nowrap}
+#view-implants {font-size:13px;font-variant-numeric:tabular-nums}
+#view-implants h2 {font-size:16px;margin:0 0 5px}
+#view-implants small,.ip-note,.ip-alt-row p {color:var(--muted);line-height:1.8;font-size:12px}
+.ip-row {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ip-switch,#ip-plot>.ip-row {margin:20px 0 14px}
+.ip-controls,.ip-detail {padding:18px;margin-bottom:15px}
+.ip-controls label,.ip-edit label {display:grid;gap:7px;flex:1;color:var(--muted);font-size:12px}
+.ip-controls label[hidden]{display:none}
+#view-implants input,#view-implants select{border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;border-radius:8px;padding:9px;min-width:115px;max-width:100%}
+#view-implants input:focus,#view-implants select:focus{outline:1px solid var(--accent)}
+.ip-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.ip-stats {margin:12px 0 15px}
+.ip-stats strong{font-size:27px;color:var(--up)}
+.ip-piece{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:12.5px}
+.ip-piece span{color:var(--accent)}
+#ip-svg{width:100%;margin:10px 0;cursor:crosshair;fill:var(--muted);font-size:12px}
+#ip-svg circle:hover{fill:var(--up)}
+.ip-edit,#ip-alt .ip-row{margin:12px 0}
+.ip-detail summary {cursor:pointer;color:var(--accent)}
+.ip-alt-row{display:grid;grid-template-columns:32% 1fr;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+#ip-alt{margin-top:16px}
+#ip-alt em{color:var(--up);font-style:normal}
+#ip-warning{color:var(--down);margin-top:8px}
+@media(max-width:920px){.ip-grid{grid-template-columns:1fr}.ip-alt-row{grid-template-columns:1fr}.ip-detail{padding:12px}.ip-edit label{min-width:40%}}

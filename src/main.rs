@@ -3,6 +3,7 @@
 mod doctrine;
 mod esi;
 mod fitting;
+mod implants;
 mod model;
 mod sde;
 mod store;
@@ -206,6 +207,10 @@ fn handle(mut req: Request, state: &State) {
     }
 
     match (method.as_str(), path.as_str()) {
+        ("GET", "/api/implants") => json(req, 200, implants::quotes(state, query.get("refresh").is_some_and(|v| v=="1"))),
+        ("GET", "/implants.json") => respond(req,200,"application/json; charset=utf-8",implants::CATALOG.to_owned()),
+        ("GET", "/implants.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/implants.js").to_owned()),
+        ("GET", "/implants.css") => respond(req,200,"text/css; charset=utf-8",include_str!("../web/implants.css").to_owned()),
         ("GET", "/api/status") => {
             let a = state.lock().unwrap();
             let tokens = a.tokens.as_ref();
