@@ -106,24 +106,26 @@ function render(){
   const hint=(missing?missing+' 件缺价 · ':'')+(Object.keys(override).length?'已使用手动价格 · ':'')+(sensor?'低级固定点数按基础感应强度折算 · ':'');
   $('ip-plot').innerHTML=`<div class="ip-row"><h2>${esc(def.name)} · ${esc(def.effect)}</h2><small>${hint}${data.count.toLocaleString()} 种可行配置 · ${curve.length} 个有效点</small></div>`;
   if(b){
-    const x=r=>56+512*(r.cost-curve[0].cost)/(curve.at(-1).cost-curve[0].cost||1);
-    const y=r=>239-204*(r.gain-curve[0].gain)/(curve.at(-1).gain-curve[0].gain||1);
+    const first=curve[0], last=curve.at(-1);
+    const gainSpan=last.gain-first.gain||first.gain, costSpan=last.cost-first.cost||first.cost;
+    const x=r=>56+512*(r.gain-first.gain)/gainSpan;
+    const y=r=>239-204*(r.cost-first.cost)/costSpan;
     const path=curve.map(r=>x(r)+','+y(r)).join(' ');
     const ticks=Array.from({length:5},(_,j)=>{
       const t=j/4, py=239-t*204,px=56+t*512;
-      const n=curve[0].gain+(curve.at(-1).gain-curve[0].gain)*t;
-      const m=(curve[0].cost+(curve.at(-1).cost-curve[0].cost)*t)/1e8;
-      return `<path d="M56 ${py}H568" stroke="var(--line)"/><text x="47" y="${py+4}" text-anchor="end">${n.toFixed(2)}</text><text x="${px}" y="260" text-anchor="middle">${m.toFixed(2)}</text>`;
+      const gain=first.gain+gainSpan*t;
+      const price=(first.cost+costSpan*t)/1e8;
+      return `<path d="M56 ${py}H568" stroke="var(--line)"/><text x="47" y="${py+4}" text-anchor="end">${price.toFixed(2)}</text><text x="${px}" y="260" text-anchor="middle">${gain.toFixed(2)}</text>`;
     }).join('');
     $('ip-plot').insertAdjacentHTML('beforeend',`<div class="ip-grid"><section class="panel ip-detail">
-      <div class="ip-row"><b>提升幅度 · ${unit}</b><small>点击曲线查看对应混装</small></div>
-      <svg viewBox="0 0 610 284" id="ip-svg" role="img" aria-label="成本与提升曲线">
+      <div class="ip-row"><b>总价 · 亿 ISK</b><small>点击曲线查看对应混装</small></div>
+      <svg viewBox="0 0 610 284" id="ip-svg" role="img" aria-label="横轴为提升幅度（${unit}），纵轴为总价（亿 ISK）">
       <defs><linearGradient id="ip-fill" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".23"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
       ${ticks}<polygon points="56,239 ${path} ${x(curve.at(-1))},239" fill="url(#ip-fill)"/>
       <polyline points="${path}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>
       ${curve.map((r,i)=>`<circle data-i="${i}" cx="${x(r)}" cy="${y(r)}" r="4" fill="var(--accent)"><title>${money(r.cost)} ISK · ${effect(r)}</title></circle>`).join('')}
       <circle id="ip-focus" r="7" stroke="var(--bg)" stroke-width="2" fill="var(--up)" pointer-events="none"/>
-      <text x="316" y="281" text-anchor="middle">总价 · 亿 ISK</text></svg>
+      <text x="312" y="281" text-anchor="middle">提升幅度 · ${unit}</text></svg>
       <div class="ip-row">${[['best','性价比最高'],['knee','曲线拐点'],['max','最大提升']].map(([k,title])=>`<button class="btn" data-point="${curve.indexOf(data[k])}">${title} · ${effect(data[k])}</button>`).join('')}</div>
       </section><section class="panel ip-detail" id="ip-parts"></section></div>`);
     function pick(r){
