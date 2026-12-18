@@ -1,4 +1,6 @@
 /target
+ecas-characters.dat
+ecas-characters.tmp
 *.log
 .screenshots/
 .trae/

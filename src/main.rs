@@ -4,6 +4,7 @@ mod doctrine;
 mod esi;
 mod fitting;
 mod implants;
+mod characters;
 mod model;
 mod sde;
 mod store;
@@ -25,6 +26,7 @@ fn redirect_uri() -> String {
 
 struct App {
     store: Store,
+    characters: characters::Shared,
     cfg: Config,
     tokens: Option<Tokens>,
     snap: Option<Snapshot>,
@@ -90,6 +92,7 @@ fn main() {
     }
 
     let state: State = Arc::new(Mutex::new(App {
+        characters: characters::open(&store.dir),
         store,
         cfg: cfg.clone(),
         tokens,
@@ -198,6 +201,14 @@ fn handle(mut req: Request, state: &State) {
     let path = url.split('?').next().unwrap_or("/").to_string();
     let query = parse_query(&url);
     let method = req.method().clone();
+    let local = |value: &str| matches!(value, "localhost:18000" | "127.0.0.1:18000");
+    let header = |name: &'static str| req.headers().iter()
+        .find(|h| h.field.equiv(name)).map(|h| h.value.as_str());
+    if !header("Host").is_some_and(local)
+        || (method == Method::Post && header("Origin").is_some_and(|o| !o.strip_prefix("http://").is_some_and(local)))
+    {
+        return json(req, 403, serde_json::json!({"error": "仅允许本地应用访问"}));
+    }
 
     if method == Method::Get && (path == "/" || path == "/index.html") {
         return respond(req, 200, "text/html; charset=utf-8", HTML.to_string());
@@ -207,6 +218,11 @@ fn handle(mut req: Request, state: &State) {
     }
 
     match (method.as_str(), path.as_str()) {
+        ("GET", "/characters.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/characters.js").to_owned()),
+        ("GET", "/characters.css") => respond(req,200,"text/css; charset=utf-8",include_str!("../web/characters.css").to_owned()),
+        (_, p) if p == "/api/characters" || p.starts_with("/api/characters/")
+            || (p == "/auth/callback" && method == Method::Get && query.get("state").is_some_and(|s| s.starts_with("char-"))) =>
+            characters::handle(req, state, p, &query),
         ("GET", "/api/implants") => json(req, 200, implants::quotes(state, query.get("refresh").is_some_and(|v| v=="1"))),
         ("GET", "/implants.json") => respond(req,200,"application/json; charset=utf-8",implants::CATALOG.to_owned()),
         ("GET", "/implants.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/implants.js").to_owned()),
@@ -1381,11 +1397,10 @@ fn tax_refresh_inner(state: &State, full: bool) -> Result<usize, String> {
     Ok(added)
 }
 
-fn random_state() -> String {    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    format!("{:x}{:x}", nanos, std::process::id())
+fn random_state() -> String {
+    let mut bytes = [0u8; 24];
+    getrandom::getrandom(&mut bytes).expect("系统随机数不可用");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn parse_query(url: &str) -> HashMap<String, String> {
