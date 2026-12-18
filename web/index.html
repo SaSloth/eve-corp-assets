@@ -615,7 +615,7 @@ async function loadStatus() {
     && STATUS.last_fetch && STATUS.last_fetch !== docSeenAt) {
     loadDoctrine();
   }
-  if (!STATUS.authed && !STATUS.configured) showSetup();
+  if ($('view-implants').style.display === 'none' && !STATUS.authed && !STATUS.configured) showSetup();
 }
 
 function renderStatus() {
@@ -977,12 +977,17 @@ function showSetup() {
       <div class="hint">ESI 资产缓存约 20 分钟，周期过短不会拿到更新数据。</div>
     </div>
     <div class="foot">
+      <button class="btn" id="btn-implants-only">先用脑插计算</button>
       <button class="btn primary" id="btn-save-auth">保存并去授权</button>
     </div>`;
   $('mask').classList.add('show');
   $('modal').querySelectorAll('[data-copy]').forEach((b) => {
     b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast('已复制'); };
   });
+  $('btn-implants-only').onclick = () => {
+    closeModal();
+    document.querySelector('[data-view="implants"]').click();
+  };
   $('btn-save-auth').onclick = saveAndAuth;
 }
 
