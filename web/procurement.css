@@ -1,0 +1,33 @@
+.tabs{flex-wrap:wrap}
+#view-procurement{font-size:14px;line-height:1.55}
+#view-procurement h2{font-size:18px;margin:0 0 3px;overflow-wrap:anywhere}
+#view-procurement .btn:disabled{opacity:.45;cursor:not-allowed}
+#view-procurement .minput{width:auto;max-width:100%;font-size:13px;color-scheme:dark}
+html[data-theme=light] #view-procurement .minput{color-scheme:light}
+#view-procurement label,.po-sub,.po-task small,.po-detail small,#po-note{color:var(--muted);font-size:12.5px}
+.po-bar,.po-detail{padding:22px}
+.po-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.po-source{margin-top:16px;justify-content:flex-start;gap:9px;padding-top:16px;border-top:1px solid var(--line)}
+#po-note:not(:empty){margin-top:14px;color:var(--up)}
+#po-note.po-error:not(:empty){color:var(--down)}
+.po-body{display:grid;grid-template-columns:minmax(280px,31%) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.po-head{padding:15px 16px}
+.po-task{font:inherit;text-align:left;color:inherit;cursor:pointer;display:block;padding:16px 20px;overflow-wrap:anywhere;background:none;width:100%;border:0;border-top:1px solid var(--line)}
+.po-task .po-row+.po-row{margin-top:6px;font-size:13px;color:var(--muted)}
+.po-task b{font-size:16px}
+.po-task:hover,.po-selected,.po-wait,#view-procurement .po-active{background:rgba(56,189,248,.075)}
+.po-selected{box-shadow:inset 3px 0 var(--accent)}
+.po-badge{font-size:12px;padding:3px 9px;border-radius:12px;background:#fbbf2418;color:#e5a32c}
+.po-ok{background:#34d39918;color:var(--up)}
+.po-wait{padding:22px;border-radius:12px;border:1px dashed var(--line);margin-top:20px}
+.po-wait p{color:var(--muted);max-width:56ch;font-size:13px}
+#view-procurement #po-qty{width:80px;text-align:center}
+.po-scroll{overflow:auto;max-height:55vh}
+.po-detail table{width:100%;border-collapse:collapse;font-size:13px}
+.po-detail td,.po-detail th{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.po-detail th{color:var(--muted)}
+.po-detail td:first-child,.po-detail th:first-child{text-align:left;overflow-wrap:anywhere}
+.po-detail td:last-child,#view-procurement .po-active{color:var(--accent)}
+.po-bottom{margin-top:20px}
+#view-procurement .po-remove{color:var(--down)}
+@media(max-width:840px){.po-body{grid-template-columns:1fr}.po-bar,.po-detail{padding:15px}.po-head{padding:12px}.po-source label{max-width:100%}}
