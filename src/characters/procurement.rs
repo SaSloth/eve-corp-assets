@@ -1,3 +1,4 @@
+mod corp;
 use super::*;
 use std::io::Read;
 
@@ -19,6 +20,8 @@ struct Part {
 }
 #[derive(Serialize, Deserialize)]
 struct Task {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    corp_key: Option<String>,
     id: String,
     owner: i64,
     pilot: String,
@@ -132,7 +135,7 @@ fn execute(shared: &Shared, cfg: &Config, v: Value) -> Result<Value> {
     }
     let mut issues = vec![];
     let mut a = shared.lock().unwrap();
-    if action == "sync" {
+    if matches!(action, "sync" | "catalog") {
         a.writable()?;
         let token = a.people.get(&owner).ok_or("请先添加角色")?.token.clone();
         a.busy = true;
@@ -153,7 +156,7 @@ fn execute(shared: &Shared, cfg: &Config, v: Value) -> Result<Value> {
             .ok_or("数量须为 1 到 100000 的整数")
     };
     match action {
-        "list" => (),
+        "list" | "catalog" => (),
         "sync" => {
             issues = reconcile(&mut tasks, owner, &a.fittings[&owner]);
         }
@@ -214,6 +217,7 @@ fn execute(shared: &Shared, cfg: &Config, v: Value) -> Result<Value> {
                 tasks.insert(
                     0,
                     Task {
+                        corp_key: None,
                         id: crate::random_state(),
                         owner,
                         pilot,
@@ -241,7 +245,7 @@ fn execute(shared: &Shared, cfg: &Config, v: Value) -> Result<Value> {
         "clear_done" => tasks.retain(|t| !t.done),
         _ => return Err("未知待办操作".into()),
     }
-    if action != "list" {
+    if !matches!(action, "list" | "catalog") {
         save(&path, &tasks)?
     }
     let pilots: Vec<_> = a
@@ -249,6 +253,16 @@ fn execute(shared: &Shared, cfg: &Config, v: Value) -> Result<Value> {
         .iter()
         .map(|(id, p)| json!({"id":id,"name":p.token.character_name}))
         .collect();
+    let owner = if owner > 0 {
+        owner
+    } else {
+        tasks
+            .iter()
+            .find(|t| !t.done && a.people.contains_key(&t.owner))
+            .map(|t| t.owner)
+            .or_else(|| a.people.keys().next().copied())
+            .unwrap_or(0)
+    };
     let catalog: Vec<_> = a
         .fittings
         .get(&owner)
@@ -256,15 +270,23 @@ fn execute(shared: &Shared, cfg: &Config, v: Value) -> Result<Value> {
         .flatten()
         .map(|f| json!({"id":f.fitting_id,"name":f.name,"hull":f.hull,"ready":complete(f)}))
         .collect();
-    Ok(json!({"tasks":tasks,"pilots":pilots,"catalog":catalog,"issues":issues}))
+    Ok(
+        json!({"tasks":tasks,"pilots":pilots,"catalog":catalog,"catalog_owner":owner,"loaded":a.fittings.contains_key(&owner),"issues":issues}),
+    )
 }
 
-pub(super) fn handle(mut req: Request, shared: &Shared, cfg: &Config) {
+pub(super) fn handle(mut req: Request, shared: &Shared, cfg: &Config, state: &State) {
     let result = match req.method().as_str() {
         "GET" => execute(shared, cfg, json!({"action":"list"})),
-        "POST" => serde_json::from_reader(req.as_reader().take(8192))
+        "POST" => serde_json::from_reader(req.as_reader().take(131072))
             .map_err(|_| "请求格式错误".to_string())
-            .and_then(|v| execute(shared, cfg, v)),
+            .and_then(|v: Value| {
+                if v["action"].as_str().is_some_and(|x| x.starts_with("corp_")) {
+                    corp::execute(shared, state, v)
+                } else {
+                    execute(shared, cfg, v)
+                }
+            }),
         _ => Err("不支持的请求".into()),
     };
     match result {
@@ -296,6 +318,7 @@ mod tests {
         plan.fitting_id = 0;
         plan.items.clear();
         let mut tasks = [Task {
+            corp_key: None,
             id: "test".into(),
             owner: 1,
             pilot: "Pilot".into(),
