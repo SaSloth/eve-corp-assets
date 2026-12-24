@@ -9,9 +9,9 @@ pub struct FitLine {
     pub qty: i64,
 }
 
-/// 解析装配配置文本，支持 `Name x10` / `Name X 10` / `Name ×10`，不带数量默认为 1
+/// 解析 EFT。装备和装填物各自支持 x10、X 10 或 ×10，省略数量时各计 1 件。
 pub fn parse_fit(text: &str) -> Vec<FitLine> {
-    let mut out: Vec<FitLine> = Vec::new();
+    let mut out = Vec::new();
     for raw in text.lines() {
         let line = raw
             .trim()
@@ -20,30 +20,40 @@ pub fn parse_fit(text: &str) -> Vec<FitLine> {
         if line.is_empty() || line.starts_with("//") || line.starts_with('#') {
             continue;
         }
-        // EFT 标题和空槽只是格式标记，装配助手只采购物品。
+        // 先跳过 EFT 标题和空槽，避免把 [船体, 配置名] 当成装备与弹药。
         if let Some(tag) = line.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
-            if tag.contains(',') || (tag.starts_with("Empty ") && tag.ends_with(" slot")) {
+            if tag.contains([',', '，']) || (tag.starts_with("Empty ") && tag.ends_with(" slot")) {
                 continue;
             }
         }
-        let (name, qty) = split_qty(line);
-        let name = name.trim();
-        if name.is_empty() {
-            continue;
-        }
-        if let Some(f) = out
-            .iter_mut()
-            .find(|f| f.name.eq_ignore_ascii_case(name))
-        {
-            f.qty = f.qty.saturating_add(qty);
-        } else {
-            out.push(FitLine {
-                name: name.to_string(),
-                qty,
-            });
+
+        // 仅拆完整的“装备, 装填物”对。格式异常的行原样交给名称解析，避免静默漏项。
+        match line.split_once([',', '，']) {
+            Some((module, charge))
+                if !module.trim().is_empty()
+                    && !charge.trim().is_empty()
+                    && !charge.contains([',', '，']) =>
+            {
+                add_item(&mut out, module);
+                add_item(&mut out, charge);
+            }
+            _ => add_item(&mut out, line),
         }
     }
     out
+}
+
+fn add_item(out: &mut Vec<FitLine>, part: &str) {
+    let (name, qty) = split_qty(part.trim());
+    let name = name.trim();
+    if let Some(item) = out.iter_mut().find(|f| f.name.eq_ignore_ascii_case(name)) {
+        item.qty = item.qty.saturating_add(qty);
+    } else {
+        out.push(FitLine {
+            name: name.to_string(),
+            qty,
+        });
+    }
 }
 
 fn split_qty(line: &str) -> (String, i64) {
@@ -199,6 +209,67 @@ pub fn shortage(
             .then_with(|| a.name.cmp(&b.name))
     });
     (items, missing)
+}
+
+#[cfg(test)]
+mod loaded_charge_tests {
+    use super::*;
+
+    const PAIR: &str = "Mega Modulated Pulse Energy Beam I, Imperial Navy Multifrequency L";
+
+    #[test]
+    fn loaded_crystals_and_cargo_share_stock_across_ships() {
+        let fit = format!(
+            "[Apocalypse, Pulse]\r\n{PAIR}\r\n{PAIR}\r\n[Empty Med slot]\r\n\r\nImperial Navy Multifrequency L x6"
+        );
+        let mut demand = Vec::new();
+        merge(&mut demand, &parse_fit(&fit), 3);
+        merge(&mut demand, &parse_fit("imperial navy multifrequency l ×2"), 1);
+        let ids = HashMap::from([
+            ("mega modulated pulse energy beam i".into(), 7087),
+            ("imperial navy multifrequency l".into(), 23105),
+        ]);
+        let stock = HashMap::from([(7087, 1), (23105, 12)]);
+        let (items, missing) = shortage(&demand, 1, &ids, &stock, &HashMap::new(), &HashMap::new());
+        assert!(missing.is_empty());
+        assert_eq!(items.len(), 2);
+        let counts = |id| {
+            let item = items.iter().find(|i| i.type_id == id).unwrap();
+            (item.need, item.have, item.buy)
+        };
+        assert_eq!(counts(7087), (6, 1, 5));
+        assert_eq!(counts(23105), (26, 12, 14));
+    }
+
+    #[test]
+    fn quantities_on_each_side_and_unknown_charges_are_independent() {
+        let lines = parse_fit("Launcher x2， Charge X 40\nLauncher,Unknown");
+        let ids = HashMap::from([("launcher".into(), 1), ("charge".into(), 2)]);
+        let empty = HashMap::new();
+        let (items, missing) = shortage(&lines, 1, &ids, &empty, &HashMap::new(), &HashMap::new());
+        assert_eq!(missing, ["Unknown"]);
+        assert_eq!(items.iter().find(|i| i.type_id == 1).unwrap().need, 3);
+        assert_eq!(items.iter().find(|i| i.type_id == 2).unwrap().need, 40);
+    }
+
+    #[test]
+    fn doctrine_and_fitting_use_the_same_loaded_charge_rules() {
+        let fit = format!("[Apocalypse, Pulse]\n{PAIR}\n# note, ignored\n// comment, ignored");
+        let lines = crate::doctrine::parse_body(&fit);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].name, "Mega Modulated Pulse Energy Beam I");
+        assert_eq!(lines[1].name, "Imperial Navy Multifrequency L");
+        assert!(lines.iter().all(|item| item.qty == 1));
+    }
+
+    #[test]
+    fn malformed_pairs_remain_visible_for_review() {
+        for line in ["Gun,", ", Crystal", "Gun, Crystal, Extra"] {
+            let lines = parse_fit(line);
+            assert_eq!(lines.len(), 1);
+            assert_eq!(lines[0].name, line);
+        }
+    }
 }
 
 #[cfg(test)]
