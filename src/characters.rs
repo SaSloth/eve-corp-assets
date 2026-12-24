@@ -16,6 +16,7 @@ use std::{
 };
 use tiny_http::Request;
 
+mod procurement;
 const SCOPES: &str = "esi-assets.read_assets.v1 esi-universe.read_structures.v1";
 type Result<T> = std::result::Result<T, String>;
 type People = BTreeMap<i64, Person>;
@@ -45,7 +46,8 @@ struct Row {
 pub struct Accounts {
     file: PathBuf,
     people: People,
-    pending: HashMap<String, i64>,
+    pending: HashMap<String, (i64, Option<i64>)>,
+    fittings: HashMap<i64, Vec<procurement::Fit>>,
     busy: bool,
     revision: u64,
     warning: String,
@@ -131,7 +133,7 @@ fn protect(input: &[u8], _: bool) -> Result<Vec<u8>> {
     Ok(input.to_vec())
 }
 
-fn save(file: &Path, people: &People) -> Result<()> {
+fn save(file: &Path, people: &impl Serialize) -> Result<()> {
     let bytes = protect(
         &serde_json::to_vec(people).map_err(|_| "无法编码角色资料")?,
         true,
@@ -174,6 +176,7 @@ pub fn open(dir: &Path) -> Shared {
         busy: false,
         revision: 0,
         pending: HashMap::new(),
+        fittings: HashMap::new(),
     }))
 }
 impl Accounts {
@@ -207,48 +210,64 @@ impl Accounts {
         }
         v
     }
-    fn start(&mut self, cfg: &Config) -> Result<Value> {
+    fn start(&mut self, cfg: &Config, for_fittings: Option<i64>) -> Result<Value> {
         self.writable()?;
         if !cfg.configured() {
             return Err("请先配置 EVE 应用".into());
         }
-        self.pending.retain(|_, end| *end > now());
+        let scopes = if let Some(id) = for_fittings {
+            if !self.people.contains_key(&id) {
+                return Err("请先添加该角色".into());
+            }
+            format!("{SCOPES} esi-fittings.read_fittings.v1")
+        } else {
+            SCOPES.to_owned()
+        };
+        self.pending.retain(|_, (end, _)| *end > now());
         if self.pending.len() >= 16 {
             return Err("授权请求过多，请稍后再试".into());
         }
         let st = format!("char-{}", crate::random_state());
-        self.pending.insert(st.clone(), now() + 600);
+        self.pending.insert(st.clone(), (now() + 600, for_fittings));
         let url = format!(
             "{}?response_type=code&redirect_uri={}&client_id={}&scope={}&state={st}",
             esi::SSO_AUTHORIZE,
             urlencoding::encode(&crate::redirect_uri()),
             urlencoding::encode(&cfg.client_id),
-            urlencoding::encode(SCOPES)
+            urlencoding::encode(&scopes)
         );
         Ok(json!({"url":url}))
     }
 }
-fn callback(shared: &Shared, cfg: &Config, q: &HashMap<String, String>) -> Result<()> {
-    {
+fn callback(shared: &Shared, cfg: &Config, q: &HashMap<String, String>) -> Result<Option<i64>> {
+    let target = {
         let mut a = shared.lock().unwrap();
-        if a.pending.remove(&q["state"]).unwrap_or(0) <= now() {
+        let (expires, owner) = a.pending.remove(&q["state"]).unwrap_or_default();
+        if expires <= now() {
             return Err("个人授权已过期，请重新添加角色".into());
         }
         a.writable()?;
-    }
+        owner
+    };
     let code = q
         .get("code")
         .filter(|s| !s.is_empty())
-        .ok_or("授权未完成，请检查应用是否勾选个人资产与建筑权限")?;
+        .ok_or("授权未完成，请检查应用是否勾选所需的个人资产、建筑与装配读取权限")?;
     let token = esi::exchange_code(&esi::sso_agent(), &cfg.client_id, &cfg.client_secret, code)
         .map_err(|_| "未能完成个人授权，请检查应用设置和网络后重试")?;
     let id = token.character_id;
+    if target.is_some_and(|owner| owner != id) {
+        return Err("选择的角色与待办不一致，未更改已有角色，请重新授权".into());
+    }
     {
         let mut a = shared.lock().unwrap();
         a.writable()?;
         a.attach(token)?;
     }
-    schedule(shared, cfg, Some(id)).map(|_| ())
+    if target.is_none() {
+        schedule(shared, cfg, Some(id))?;
+    }
+    Ok(target)
 }
 pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, String>) {
     let (shared, cfg) = {
@@ -257,7 +276,8 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
     };
     if path == "/auth/callback" {
         return match callback(&shared, &cfg, q) {
-            Ok(()) => crate::redirect(req, "/#characters"),
+            Ok(None) => crate::redirect(req, "/#characters"),
+            Ok(Some(id)) => crate::redirect(req, &format!("/#procurement-{id}")),
             Err(e) => crate::respond(
                 req,
                 400,
@@ -269,6 +289,9 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
             ),
         };
     }
+    if path == "/api/characters/procurement" {
+        return procurement::handle(req, &shared, &cfg);
+    }
     let id = q
         .get("id")
         .and_then(|x| x.parse::<i64>().ok())
@@ -279,7 +302,7 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
                 .lock()
                 .unwrap()
                 .view(!q.contains_key("status"), cfg.configured())),
-            ("POST", "/api/characters/start") => shared.lock().unwrap().start(&cfg),
+            ("POST", "/api/characters/start") => shared.lock().unwrap().start(&cfg, None),
             ("POST", "/api/characters/refresh") => {
                 if q.contains_key("id") && id.is_none() {
                     return Err("角色编号无效".into());
@@ -295,6 +318,7 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
                     a.people.insert(id, old);
                     return Err(e);
                 }
+                a.fittings.remove(&id);
                 Ok(json!({"ok":true}))
             }
             _ => Err("无效操作".into()),
@@ -429,17 +453,8 @@ fn prices(agent: &ureq::Agent) -> Prices {
         .filter_map(|q| Some((q.type_id, q.average_price?)))
         .collect()
 }
-fn download(
-    shared: &Shared,
-    cfg: &Config,
-    mut token: Tokens,
-    agent: &ureq::Agent,
-    quotes: &mut Option<Prices>,
-    names: &mut Names,
-) -> Result<Vec<Row>> {
+fn refresh_if_needed(shared: &Shared, cfg: &Config, mut token: Tokens) -> Result<Tokens> {
     let id = token.character_id;
-    let base = format!("{}/characters/{id}/assets", esi::ESI);
-    let ds = esi::DATASOURCE;
     if token.expires_at <= now() + 60 {
         token = esi::refresh_token(
             &esi::sso_agent(),
@@ -454,6 +469,20 @@ fn download(
         // Persist rotated refresh tokens even if a later page fails.
         shared.lock().unwrap().attach(token.clone())?;
     }
+    Ok(token)
+}
+fn download(
+    shared: &Shared,
+    cfg: &Config,
+    token: Tokens,
+    agent: &ureq::Agent,
+    quotes: &mut Option<Prices>,
+    names: &mut Names,
+) -> Result<Vec<Row>> {
+    let id = token.character_id;
+    let base = format!("{}/characters/{id}/assets", esi::ESI);
+    let ds = esi::DATASOURCE;
+    let token = refresh_if_needed(shared, cfg, token)?;
     let auth = &token.access_token;
     let items = pages(|page| {
         esi::request(
@@ -698,7 +727,7 @@ mod tests {
             ..Config::default()
         };
         let a = open(&std::env::temp_dir().join(crate::random_state()));
-        let link = a.lock().unwrap().start(&cfg).unwrap();
+        let link = a.lock().unwrap().start(&cfg, None).unwrap();
         let url = link["url"].as_str().unwrap();
         assert!(
             url.contains("esi-assets.read_assets.v1")

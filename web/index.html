@@ -398,6 +398,8 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
 </script>
 <link rel="stylesheet" href="/characters.css">
 <script defer src="/characters.js"></script>
+<link rel="stylesheet" href="/procurement.css">
+<script defer src="/procurement.js"></script>
 <link rel="stylesheet" href="/implants.css">
 <script defer src="/implants.js"></script>
 </head>
@@ -429,12 +431,14 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
     <button class="tab" data-view="characters">角色资产</button>
     <button class="tab" data-view="tax">纳税报表</button>
     <button class="tab" data-view="fit">装配助手</button>
+    <button class="tab" data-view="procurement">待办采购</button>
     <button class="tab" data-view="implants">脑插计算</button>
     <button class="tab" data-view="doc">建制检查</button>
     <button class="tab" data-view="track">建制追踪</button>
   </nav>
 
   <div id="view-characters" style="display:none"></div>
+  <div id="view-procurement" style="display:none"></div>
   <div id="view-implants" style="display:none"></div>
   <div id="view-assets">
   <div class="stats" id="stats"></div>
@@ -1105,6 +1109,9 @@ document.querySelectorAll('.tab').forEach((b) => {
     $('view-track').style.display = v === 'track' ? '' : 'none';
     $('view-implants').style.display = v === 'implants' ? '' : 'none';
     $('view-characters').style.display = v === 'characters' ? '' : 'none';
+    $('view-procurement').style.display = v === 'procurement' ? '' : 'none';
+    if (v === 'procurement') window.openProcurement();
+    else if (location.hash.startsWith('#procurement')) history.replaceState(null, '', location.pathname);
     document.body.classList.toggle('personal-view', v === 'characters');
     if (v === 'characters') window.openCharacters();
     else if (location.hash === '#characters') history.replaceState(null, '', location.pathname);
