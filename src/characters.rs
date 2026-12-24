@@ -290,7 +290,7 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
         };
     }
     if path == "/api/characters/procurement" {
-        return procurement::handle(req, &shared, &cfg);
+        return procurement::handle(req, &shared, &cfg, state);
     }
     let id = q
         .get("id")
