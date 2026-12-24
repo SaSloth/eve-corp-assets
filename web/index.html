@@ -520,7 +520,8 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
           <button class="btn" id="btn-fit-janice">在 Janice 估价</button>
           <button class="btn" id="btn-fit-copy">复制购物清单</button>
           <div class="hint">
-            可以添加多份配置一起计算，机库库存会在所有配置之间统一分配，不会重复计算。
+            支持「装备, 弹药」格式，逗号两侧分别计数，货舱备用弹药另加。EFT 标题和空槽会跳过，船体需另备。
+            多份配置共用一份机库库存，不会重复抵扣。
             只统计「机密」机库里直放的物品和容器内的物品；机库里的舰船及其装配、货舱物品都不计入。
             估价取 Jita 最低卖单。「在 Janice 估价」会复制购物清单并打开 Janice 网页，粘贴即可。
           </div>
@@ -1349,7 +1350,7 @@ function addFitBlock(name = '', ships = 1, text = '') {
       <label>数量 <input class="minput fbships" type="number" min="1" value="${ships}"></label>
       <button class="fbdrop" title="删除此配置">×</button>
     </div>
-    <textarea spellcheck="false" placeholder="每行一个物品，数量写成 x10，不带数量按 1 个计算">${esc(text)}</textarea>`;
+    <textarea spellcheck="false" placeholder="每行填物品或「装备, 弹药」，数量写成 x10，省略时各计 1 个">${esc(text)}</textarea>`;
   wrap.querySelector('.fbdrop').onclick = () => {
     wrap.remove();
     if (!document.querySelector('.fitblock')) addFitBlock();
