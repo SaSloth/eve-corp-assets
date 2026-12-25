@@ -1,0 +1,48 @@
+#view-market {font-size:13px;font-variant-numeric:tabular-nums;line-height:1.6;--gold:#edb748}
+html[data-theme=light] #view-market{--gold:#985700}
+#view-market[aria-busy=true]{cursor:progress;opacity:.76;pointer-events:none}
+#view-market .stockbox{padding:16px 18px}
+#view-market .stockline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#view-market strong{font-weight:620;font-size:16px;margin-right:5px}
+#view-market .stockspace{flex:1}
+#view-market .stocknote{font-size:12px;color:var(--muted);line-height:1.85;margin-top:8px}
+#view-market .minput{padding:7px 9px;font-size:13px;max-width:100%;width:auto;min-width:0;line-height:1.35}
+#view-market option{background:var(--bg);color:var(--text)}
+#view-market .stockline select{max-width:min(320px,100%)}
+#view-market .stockstats{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);padding:14px 0;margin:12px 0}
+#view-market .stockstats section{padding-left:18px;border-left:1px solid var(--line);min-width:0}
+#view-market .stockstats section:first-child{padding:0;border:none}
+#view-market .stockstats span,#view-market small{font-size:12px;color:var(--muted);font-weight:400}
+#view-market .stockstats b{display:block;font-size:23px;line-height:1.55;font-weight:600}
+#view-market .stockstats i{color:var(--muted);font-size:16px;font-style:normal}
+#view-market .sa{color:var(--accent)}
+#view-market .sy{color:var(--gold)}
+#view-market .sg{color:var(--up)}
+#view-market .sr{color:var(--down)}
+#view-market details{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#view-market summary{color:var(--accent);cursor:pointer;font-size:12px}
+#view-market .stockform{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:12px;align-items:end;margin:12px 0}
+#view-market .stockform label{font-size:12px;color:var(--muted)}
+#view-market .stockform .minput{display:block;width:100%;margin-top:5px}
+#view-market .stocktable{margin-top:14px}
+#view-market .stocktools{padding:13px 16px}
+#view-market #stock-search{width:240px}
+#view-market #stock-count{margin:0}
+#view-market .stocklist{overflow:auto;max-height:70vh;border-block:1px solid var(--line)}
+#view-market table{width:100%;border-spacing:0;border-collapse:separate;white-space:nowrap;font-size:13px;table-layout:auto}
+#view-market td,#view-market th{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);width:auto;line-height:1.55}
+#view-market th{position:sticky;top:0;z-index:1;background:var(--bg);font-size:12px;color:var(--muted);font-weight:500}
+#view-market td:first-child,#view-market th:first-child{text-align:left;padding-left:16px}
+#view-market td small{display:block;max-width:225px;overflow:hidden;text-overflow:ellipsis}
+#view-market .stockname,#view-market .stocktag{background:transparent;border:none;color:inherit;font-size:13px;padding:0}
+#view-market .stockname{white-space:normal;text-align:left;max-width:230px;font-weight:550}
+#view-market .stocktag{border-radius:7px;background:var(--panel);font-size:12px;padding:4px 7px}
+#view-market .stocktag.sg{color:var(--up)}
+#view-market .stocktag.sr{color:var(--down)}
+#view-market .stocktag.sa{color:var(--accent)}
+#view-market .stockname:hover,#view-market .stocktag:hover{color:var(--accent);text-decoration:underline}
+#view-market .stockfoot{padding:0 15px 10px}
+#view-market dialog{padding:20px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:14px;width:min(690px,96vw)}
+#view-market dialog::backdrop{background:rgba(0,0,0,.6)}
+#view-market textarea{width:100%;padding:10px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;line-height:1.65;white-space:pre}
+@media(max-width:920px){#view-market .stockstats{grid-template-columns:repeat(2,1fr);gap:12px}#view-market .stockstats section{padding:0;border:none}#view-market .stockstats b{font-size:18px}#view-market .stockspace{display:none}}
