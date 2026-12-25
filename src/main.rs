@@ -218,6 +218,8 @@ fn handle(mut req: Request, state: &State) {
     }
 
     match (method.as_str(), path.as_str()) {
+        ("GET", "/market.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/market.js").to_owned()),
+        ("GET", "/market.css") => respond(req,200,"text/css; charset=utf-8",include_str!("../web/market.css").to_owned()),
         ("GET", "/procurement.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/procurement.js").to_owned()),
         ("GET", "/procurement.css") => respond(req,200,"text/css; charset=utf-8",include_str!("../web/procurement.css").to_owned()),
         ("GET", "/characters.js") => respond(req,200,"application/javascript; charset=utf-8",include_str!("../web/characters.js").to_owned()),

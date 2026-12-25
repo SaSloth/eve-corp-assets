@@ -400,6 +400,8 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
 <script defer src="/characters.js"></script>
 <link rel="stylesheet" href="/procurement.css">
 <script defer src="/procurement.js"></script>
+<link rel="stylesheet" href="/market.css">
+<script defer src="/market.js"></script>
 <link rel="stylesheet" href="/implants.css">
 <script defer src="/implants.js"></script>
 </head>
@@ -432,6 +434,7 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
     <button class="tab" data-view="tax">纳税报表</button>
     <button class="tab" data-view="fit">装配助手</button>
     <button class="tab" data-view="procurement">待办采购</button>
+    <button class="tab" data-view="market">市场铺货</button>
     <button class="tab" data-view="implants">脑插计算</button>
     <button class="tab" data-view="doc">建制检查</button>
     <button class="tab" data-view="track">建制追踪</button>
@@ -439,6 +442,7 @@ try{if(localStorage.getItem('ecas-theme')==='light')document.documentElement.set
 
   <div id="view-characters" style="display:none"></div>
   <div id="view-procurement" style="display:none"></div>
+  <div id="view-market" style="display:none"></div>
   <div id="view-implants" style="display:none"></div>
   <div id="view-assets">
   <div class="stats" id="stats"></div>
@@ -1110,6 +1114,9 @@ document.querySelectorAll('.tab').forEach((b) => {
     $('view-implants').style.display = v === 'implants' ? '' : 'none';
     $('view-characters').style.display = v === 'characters' ? '' : 'none';
     $('view-procurement').style.display = v === 'procurement' ? '' : 'none';
+    $('view-market').style.display = v === 'market' ? '' : 'none';
+    if(v==='market') window.openStocking();
+    else if(location.hash.startsWith('#market')) history.replaceState(null,'',location.pathname);
     if (v === 'procurement') window.openProcurement();
     else if (location.hash.startsWith('#procurement')) history.replaceState(null, '', location.pathname);
     document.body.classList.toggle('personal-view', v === 'characters');

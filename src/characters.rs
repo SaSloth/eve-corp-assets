@@ -16,6 +16,7 @@ use std::{
 };
 use tiny_http::Request;
 
+mod market;
 mod procurement;
 const SCOPES: &str = "esi-assets.read_assets.v1 esi-universe.read_structures.v1";
 type Result<T> = std::result::Result<T, String>;
@@ -211,6 +212,14 @@ impl Accounts {
         v
     }
     fn start(&mut self, cfg: &Config, for_fittings: Option<i64>) -> Result<Value> {
+        self.start_for(cfg, for_fittings, false)
+    }
+    fn start_for(
+        &mut self,
+        cfg: &Config,
+        for_fittings: Option<i64>,
+        market: bool,
+    ) -> Result<Value> {
         self.writable()?;
         if !cfg.configured() {
             return Err("请先配置 EVE 应用".into());
@@ -219,7 +228,10 @@ impl Accounts {
             if !self.people.contains_key(&id) {
                 return Err("请先添加该角色".into());
             }
-            format!("{SCOPES} esi-fittings.read_fittings.v1")
+            let extra = if market { market::SCOPES } else { "" };
+            format!("{SCOPES} esi-fittings.read_fittings.v1 {extra}")
+                .trim_end()
+                .to_owned()
         } else {
             SCOPES.to_owned()
         };
@@ -227,7 +239,11 @@ impl Accounts {
         if self.pending.len() >= 16 {
             return Err("授权请求过多，请稍后再试".into());
         }
-        let st = format!("char-{}", crate::random_state());
+        let st = format!(
+            "char-{}{}",
+            if market { "market-" } else { "" },
+            crate::random_state()
+        );
         self.pending.insert(st.clone(), (now() + 600, for_fittings));
         let url = format!(
             "{}?response_type=code&redirect_uri={}&client_id={}&scope={}&state={st}",
@@ -252,12 +268,12 @@ fn callback(shared: &Shared, cfg: &Config, q: &HashMap<String, String>) -> Resul
     let code = q
         .get("code")
         .filter(|s| !s.is_empty())
-        .ok_or("授权未完成，请检查应用是否勾选所需的个人资产、建筑与装配读取权限")?;
+        .ok_or("授权未完成，请检查应用是否勾选所需的个人资产、建筑、装配或市场读取权限")?;
     let token = esi::exchange_code(&esi::sso_agent(), &cfg.client_id, &cfg.client_secret, code)
         .map_err(|_| "未能完成个人授权，请检查应用设置和网络后重试")?;
     let id = token.character_id;
     if target.is_some_and(|owner| owner != id) {
-        return Err("选择的角色与待办不一致，未更改已有角色，请重新授权".into());
+        return Err("选择的角色与目标不一致，未更改已有角色，请重新授权".into());
     }
     {
         let mut a = shared.lock().unwrap();
@@ -277,6 +293,9 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
     if path == "/auth/callback" {
         return match callback(&shared, &cfg, q) {
             Ok(None) => crate::redirect(req, "/#characters"),
+            Ok(Some(id)) if q["state"].starts_with("char-market-") => {
+                crate::redirect(req, &format!("/#market-{id}"))
+            }
             Ok(Some(id)) => crate::redirect(req, &format!("/#procurement-{id}")),
             Err(e) => crate::respond(
                 req,
@@ -288,6 +307,9 @@ pub fn handle(req: Request, state: &State, path: &str, q: &HashMap<String, Strin
                 ),
             ),
         };
+    }
+    if path == "/api/characters/market" {
+        return market::handle(req, &shared, &cfg, state);
     }
     if path == "/api/characters/procurement" {
         return procurement::handle(req, &shared, &cfg, state);
